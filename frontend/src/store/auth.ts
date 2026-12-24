@@ -6,7 +6,8 @@
  * The store, token included, is persisted to localStorage under "cpclub-auth", so
  * a member stays signed in across refreshes, tabs and restarts until they sign out
  * or the JWT expires (30 days, app.jwt.expiration-ms). SessionKeeper renews the
- * token on each visit, so in practice only a month away signs a member out. The cost is that any script running on
+ * token on each visit, so a member signs in again after a month away, or 90 days
+ * after the last sign-in. The cost is that any script running on
  * the site could read the token, which is why third-party scripts are kept to Google
  * Sign-In and the Cloudinary upload widget, and a new one needs a good reason.
  * Moving to an httpOnly cookie would need the backend to issue it; change both together.

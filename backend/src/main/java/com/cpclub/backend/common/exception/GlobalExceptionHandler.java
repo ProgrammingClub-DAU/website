@@ -1,6 +1,7 @@
 package com.cpclub.backend.common.exception;
 
 import com.cpclub.backend.common.dto.ApiResponse;
+import com.cpclub.backend.security.jwt.AuthTokenFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.validation.ConstraintViolationException;
@@ -101,13 +102,19 @@ public class GlobalExceptionHandler {
      * @return standardized forbidden response
      */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(AccessDeniedException ex) {
+    public ResponseEntity<ApiResponse<Void>> handleAccessDeniedException(
+            AccessDeniedException ex, HttpServletRequest request) {
         // A @PreAuthorize denial lands here before Spring Security's own exception
         // filter sees it, so without this check an anonymous caller would get 403.
         // That matters on endpoints the URL rules leave public but the method guards
         // -- GET /api/club-contests/upsolve/me, GET /api/blogs/{id}/edit -- where the
         // honest answer to someone not signed in is 401: sign in, then try again.
         if (isAnonymous(SecurityContextHolder.getContext().getAuthentication())) {
+            if (AuthTokenFilter.memberLookupFailed(request)) {
+                return ResponseEntity
+                        .status(HttpStatus.SERVICE_UNAVAILABLE)
+                        .body(ApiResponse.error(AuthTokenFilter.LOOKUP_FAILED_MESSAGE));
+            }
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized access: Full authentication is required to access this resource"));

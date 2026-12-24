@@ -2,19 +2,20 @@ package com.cpclub.backend.codeforces.service;
 
 import com.cpclub.backend.codeforces.client.CodeforcesApiClient;
 import com.cpclub.backend.codeforces.dto.CfSubmission;
+import com.cpclub.backend.common.model.Platform;
 import com.cpclub.backend.stats.service.ContestHistorySyncService;
 import com.cpclub.backend.sync.entity.SyncJob;
 import com.cpclub.backend.sync.event.SyncTriggerEvent;
 import com.cpclub.backend.sync.service.SyncRunRecorder;
 import com.cpclub.backend.user.entity.User;
 import com.cpclub.backend.user.repository.UserRepository;
+import com.cpclub.backend.user.service.HandleGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -26,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BinaryOperator;
 
 @Service
@@ -35,7 +37,7 @@ public class CodeforcesSubmissionSyncService {
 
     private final CodeforcesApiClient codeforcesApiClient;
     private final NamedParameterJdbcTemplate jdbc;
-    private final TransactionTemplate transaction;
+    private final HandleGuard handleGuard;
     private final ContestHistorySyncService contestHistorySyncService;
     private final UserRepository userRepository;
     private final SyncRunRecorder syncRunRecorder;
@@ -43,7 +45,8 @@ public class CodeforcesSubmissionSyncService {
     /**
      * Not transactional: a first sync pages through up to a hundred rate-limited
      * requests, and a transaction around it held one of three pooled connections
-     * for the whole backfill. Each write commits on its own.
+     * for the whole backfill. Each write commits on its own, and the run stops when
+     * the member changes their handle while it is under way.
      */
     public void syncMember(User user) {
         if (user.getCodeforcesHandle() == null || user.getCodeforcesHandle().isBlank()) {
@@ -59,7 +62,7 @@ public class CodeforcesSubmissionSyncService {
         Set<Integer> unratedContestIds = new HashSet<>();
         boolean continuePaging = true;
         
-        while (continuePaging && from < 50000) { // Limit to 50 pages just in case
+        while (continuePaging && from < 50000) { // A backstop: 100 pages of 500 on a first sync
             List<CfSubmission> submissions = codeforcesApiClient.userStatus(user.getCodeforcesHandle(), from, count);
             if (submissions == null || submissions.isEmpty()) {
                 break;
@@ -92,7 +95,7 @@ public class CodeforcesSubmissionSyncService {
                     failed.add(sub);
                 }
             }
-            savePage(user, accepted, failed);
+            if (!savePage(user, accepted, failed)) return;
             
             if (!continuePaging) break;
             from += count;
@@ -186,19 +189,24 @@ public class CodeforcesSubmissionSyncService {
      * This used to take two to four round trips to the database per accepted
      * submission, each committed on its own, so a new member's first sync --
      * often a thousand or more solves -- took minutes.
+     *
+     * @return false when the member's handle has changed since this run loaded it
      */
-    private void savePage(User user, List<CfSubmission> accepted, List<CfSubmission> failed) {
+    private boolean savePage(User user, List<CfSubmission> accepted, List<CfSubmission> failed) {
         // Codeforces lists newest first; on a tie the first seen is kept.
         Map<String, CfSubmission> earliestAccepted = byProblem(accepted,
                 (kept, other) -> other.getCreationTimeSeconds() < kept.getCreationTimeSeconds() ? other : kept);
         Map<String, CfSubmission> latestFailed = byProblem(failed,
                 (kept, other) -> other.getCreationTimeSeconds() > kept.getCreationTimeSeconds() ? other : kept);
-        if (earliestAccepted.isEmpty() && latestFailed.isEmpty()) return;
+        if (earliestAccepted.isEmpty() && latestFailed.isEmpty()) return true;
 
-        Map<String, CfSubmission> problemsOnPage = new LinkedHashMap<>(earliestAccepted);
+        // Sorted: an upsert locks a stored problem's row even when it changes nothing,
+        // so two syncs sharing problems must take those locks in the same order or
+        // they can deadlock.
+        Map<String, CfSubmission> problemsOnPage = new TreeMap<>(earliestAccepted);
         latestFailed.forEach(problemsOnPage::putIfAbsent);
 
-        transaction.executeWithoutResult(status -> {
+        return handleGuard.writeIfCurrent(user, Platform.CODEFORCES, () -> {
             List<MapSqlParameterSource> problems = new ArrayList<>();
             problemsOnPage.forEach((key, sub) -> problems.add(new MapSqlParameterSource()
                     .addValue("key", key)

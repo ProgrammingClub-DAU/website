@@ -1,5 +1,6 @@
 package com.cpclub.backend.security.jwt;
 
+import com.cpclub.backend.security.service.UserDetailsImpl;
 import com.cpclub.backend.security.service.UserDetailsServiceImpl;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -7,11 +8,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -27,6 +29,11 @@ import java.io.IOException;
 @RequiredArgsConstructor
 @Slf4j
 public class AuthTokenFilter extends OncePerRequestFilter {
+
+    /** What a member sees when their session is fine but the database is not. */
+    public static final String LOOKUP_FAILED_MESSAGE = "The site is having trouble right now. Please try again in a minute.";
+    private static final String LOOKUP_FAILED = AuthTokenFilter.class.getName() + ".LOOKUP_FAILED";
+    private static final String SESSION = AuthTokenFilter.class.getName() + ".SESSION";
 
     private final JwtUtils jwtUtils;
     private final UserDetailsServiceImpl userDetailsService;
@@ -46,23 +53,46 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         try {
             String jwt = parseJwt(request);
             if (jwt != null && jwtUtils.validateJwtToken(jwt)) {
-                String username = jwtUtils.getUserNameFromJwtToken(jwt);
+                JwtUtils.Session session = jwtUtils.parseSession(jwt);
 
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                userDetails,
-                                null,
-                                userDetails.getAuthorities());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                UserDetailsImpl userDetails = userDetailsService.loadUserByUsername(session.email());
+                if (session.version() == userDetails.getTokenVersion()) {
+                    UsernamePasswordAuthenticationToken authentication =
+                            new UsernamePasswordAuthenticationToken(
+                                    userDetails,
+                                    null,
+                                    userDetails.getAuthorities());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    request.setAttribute(SESSION, session);
+                } else {
+                    log.debug("Refused a token from a session that member {} has ended", userDetails.getId());
+                }
             }
+        } catch (DataAccessException | TransactionException e) {
+            // The token was good and the database was not. Answered with 401, the
+            // browser dropped the token and signed the member out.
+            log.error("Could not load the signed-in member: {}", e.getMessage());
+            request.setAttribute(LOOKUP_FAILED, true);
         } catch (Exception e) {
             log.error("Cannot set user authentication: {}", e.getMessage());
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * True when this request carried a valid token but the member could not be loaded, so a refusal
+     * must say "try again" (503), not "sign in" (401).
+     */
+    public static boolean memberLookupFailed(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(LOOKUP_FAILED));
+    }
+
+    /** The session behind this request's token, or {@code null} when it is not signed in. */
+    public static JwtUtils.Session sessionOf(HttpServletRequest request) {
+        return (JwtUtils.Session) request.getAttribute(SESSION);
     }
 
     /**

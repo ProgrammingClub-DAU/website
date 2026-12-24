@@ -29,14 +29,6 @@ public class CompeteController {
         return ResponseEntity.ok(competeMatchService.getMatch(matchId));
     }
 
-    @PostMapping("/{matchId}/poll")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> pollMatch(@PathVariable String matchId) {
-        competeMatchService.pollMatch(matchId);
-        return ResponseEntity.ok(competeMatchService.getMatch(matchId));
-    }
-
-
     // Frontend-driven solve reporting: browser polls Codeforces directly and reports solves here
     @PostMapping("/{matchId}/report-solve")
     @PreAuthorize("isAuthenticated()")

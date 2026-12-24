@@ -18,7 +18,7 @@ Sign-in is limited to `@dau.ac.in` Google accounts.
 | --- | --- | --- |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Vercel |
 | Backend | Java 17, Spring Boot 4, Spring Security, Spring Data JPA | Render (Docker, 512 MB) |
-| Database | PostgreSQL, schema owned by 32 Flyway migrations | Supabase |
+| Database | PostgreSQL, schema owned by 34 Flyway migrations | Supabase |
 | Sign-in | Google Identity Services (ID tokens), then the site's own JWT | — |
 | Images | Cloudinary, uploaded from the browser | Cloudinary |
 | CI | GitHub Actions: backend build and tests, frontend lint and build | GitHub |
@@ -103,9 +103,10 @@ Design decisions behind the sync:
   stored cursor. Each page (500 submissions on a first sync) is written with
   batched `ON CONFLICT` upserts in one transaction, keeping each problem's
   earliest accepted submission.
-- **No lost profile edits.** A sync touches only the columns it owns, and only
-  while the member still has the handle the data was fetched for. A member who
-  edits their profile mid-sync keeps their edit.
+- **No lost profile edits, no mixed histories.** A sync touches only the columns it
+  owns. Ratings, solves, attempts and contests are stored only while the member
+  still has the handle they were fetched for, checked under a lock on the member's
+  row. A handle change queues its refresh after the change has committed.
 - **No transaction held across network calls.** The pool has three connections,
   so a rate-limited loop never holds one.
 - **One run per job at a time.** A guard skips a job that is already running,
@@ -120,7 +121,9 @@ Design decisions behind the sync:
 The browser gets an ID token from Google. The API checks its signature, issuer,
 audience (this site's client ID) and expiry, then the email domain and Google's
 hosted-domain claim. It then issues the site's own JWT, valid for 30 days and
-renewed on each visit. No passwords are stored. Roles are read from the database
+renewed on each visit, for up to 90 days after the sign-in. Members can end all
+their sessions from their profile, which revokes every token issued to them. No
+passwords are stored. Roles are read from the database
 on every request, so a role change applies at once.
 
 ### Fitting in free tiers
@@ -176,7 +179,7 @@ on a different setup; the table above replaces it.
 
 ## Testing
 
-- **Backend:** about 490 JUnit tests in 81 classes. Integration tests run on a
+- **Backend:** about 540 JUnit tests in 84 classes. Integration tests run on a
   real PostgreSQL through Testcontainers, and one test applies every Flyway
   migration to an empty database and validates the entities against it. Docker
   must be running.

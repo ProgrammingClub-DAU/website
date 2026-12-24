@@ -18,15 +18,23 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -49,6 +57,7 @@ class CodeforcesSubmissionSyncIntegrationTest extends PostgresIntegrationTest {
     @Autowired private CfProblemRepository problemRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private NamedParameterJdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
 
     private User member;
 
@@ -134,6 +143,30 @@ class CodeforcesSubmissionSyncIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("A page that fails keeps earlier pages, leaves the cursor unset, and a retry completes the history")
+    void pageFailureThenRetry() {
+        when(codeforces.userStatus(HANDLE, 1, 500)).thenReturn(List.of(
+                sub(106, "A", "OK", 6000, "PRACTICE", null)));
+        when(codeforces.userStatus(HANDLE, 501, 500))
+                .thenThrow(new CodeforcesApiClient.CodeforcesApiException("HTTP 503"))
+                .thenReturn(List.of(sub(101, "A", "OK", 1000, "PRACTICE", null),
+                        sub(100, "C", "OK", 900, "PRACTICE", 800)));
+
+        assertThrows(CodeforcesApiClient.CodeforcesApiException.class, () -> syncService.syncMember(member));
+
+        assertEquals(Map.of("990001/A", new Solve(at(6000), 106, "PRACTICE")), solves());
+        User afterFailure = userRepository.findById(member.getId()).orElseThrow();
+        assertNull(afterFailure.getCfLastSubmissionId());
+        assertNull(afterFailure.getCfSyncedAt());
+
+        syncService.syncMember(afterFailure);
+
+        assertEquals(Map.of("990001/A", new Solve(at(1000), 101, "PRACTICE"),
+                "990001/C", new Solve(at(900), 100, "PRACTICE")), solves());
+        assertEquals(106L, userRepository.findById(member.getId()).orElseThrow().getCfLastSubmissionId());
+    }
+
+    @Test
     @DisplayName("Failed submissions keep each problem's latest failure; compile errors are not attempts")
     void failedAttempts() {
         when(codeforces.userStatus(HANDLE, 1, 500)).thenReturn(List.of(
@@ -155,6 +188,55 @@ class CodeforcesSubmissionSyncIntegrationTest extends PostgresIntegrationTest {
         syncService.syncMember(userRepository.findById(member.getId()).orElseThrow());
 
         assertEquals("WRONG_ANSWER@207", attempts().get("990001/C"));
+    }
+
+    @Test
+    @DisplayName("Problem rows are locked in key order, so two syncs sharing problems cannot deadlock")
+    void problemRowsAreLockedInKeyOrder() throws Exception {
+        CfProblem first = new CfProblem();
+        first.setProblemKey("990001/A");
+        first.setContestId(990001);
+        first.setProblemIndex("A");
+        first.setName("Alpha");
+        first.setSolvedCount(0);
+        problemRepository.save(first);
+        // Codeforces lists B before A here.
+        when(codeforces.userStatus(HANDLE, 1, 500)).thenReturn(List.of(
+                sub(302, "B", "OK", 2000, "PRACTICE", null),
+                sub(301, "A", "OK", 1000, "PRACTICE", null)));
+
+        CompletableFuture<Void> sync;
+        try (Connection other = dataSource.getConnection(); Statement sql = other.createStatement()) {
+            other.setAutoCommit(false);
+            try {
+                sql.execute("SELECT 1 FROM cf_problems WHERE problem_key = '990001/A' FOR UPDATE");
+                sync = CompletableFuture.runAsync(() -> syncService.syncMember(member));
+                awaitBlockedUpsert(sync);
+
+                // The sync is waiting for A. Holding B meanwhile is the other half of a
+                // deadlock with anyone who took A first; NOWAIT fails if it does.
+                sql.execute("SELECT 1 FROM cf_problems WHERE problem_key = '990001/B' FOR UPDATE NOWAIT");
+            } finally {
+                other.rollback();
+                other.setAutoCommit(true);
+            }
+        }
+
+        sync.get(20, TimeUnit.SECONDS);
+        assertEquals(Set.of("990001/A", "990001/B"), solves().keySet());
+    }
+
+    private void awaitBlockedUpsert(CompletableFuture<Void> sync) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (System.nanoTime() < deadline && !sync.isDone()) {
+            Integer blocked = jdbc.queryForObject("""
+                    SELECT count(*) FROM pg_stat_activity
+                    WHERE wait_event_type = 'Lock' AND query LIKE '%INSERT INTO cf_problems%'
+                    """, new MapSqlParameterSource(), Integer.class);
+            if (blocked != null && blocked > 0) return;
+            Thread.sleep(20);
+        }
+        throw new AssertionError("the sync never waited for the locked problem row");
     }
 
     /** Problem key to "verdict@submission id" of the member's stored failed attempts. */
