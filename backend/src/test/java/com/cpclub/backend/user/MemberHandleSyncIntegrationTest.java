@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +29,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -130,6 +132,27 @@ class MemberHandleSyncIntegrationTest extends PostgresIntegrationTest {
         assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM contest_participations WHERE user_id = ?", Integer.class, memberId));
         assertEquals(List.of("992002/A"), solvedProblems());
+    }
+
+    @Test
+    @DisplayName("The database refuses a handle that differs from a taken one only in case")
+    void handlesAreUniqueIgnoringCase() {
+        jdbc.update("UPDATE users SET codeforces_handle = ?, leetcode_handle = ? WHERE id = ?", OLD, OLD, memberId);
+        String taken = OLD.toUpperCase();
+
+        assertRefusedBy("uk_users_codeforces_handle_lower", User.builder().codeforcesHandle(taken));
+        assertRefusedBy("uk_users_leetcode_handle_lower", User.builder().leetcodeHandle(taken));
+    }
+
+    private void assertRefusedBy(String index, User.UserBuilder member) {
+        User twin = member.name("Case Twin").email("case-twin@dau.ac.in").build();
+        try {
+            DataIntegrityViolationException refused = assertThrows(
+                    DataIntegrityViolationException.class, () -> userRepository.saveAndFlush(twin));
+            assertTrue(refused.getMessage().contains(index), refused.getMessage());
+        } finally {
+            jdbc.update("DELETE FROM users WHERE email = 'case-twin@dau.ac.in'");
+        }
     }
 
     private void linkThroughProfile(String handle) {

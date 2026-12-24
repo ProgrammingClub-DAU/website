@@ -14,8 +14,8 @@
 # PostgreSQL container. Needs Docker running. The full build log for each commit
 # is kept in backend/target/benchmark-<sha>.log.
 #
-# Expect a few minutes per commit: the code before batching takes about 20 s per
-# run, and each scenario does one warm-up and RUNS timed runs.
+# Expect a few minutes per commit: the code before batching takes 4-13 s per run
+# depending on the machine, and each scenario does one warm-up and RUNS timed runs.
 
 set -euo pipefail
 
