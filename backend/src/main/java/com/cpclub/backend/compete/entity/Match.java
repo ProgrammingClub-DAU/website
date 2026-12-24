@@ -37,6 +37,7 @@ public class Match {
     @Column(name = "grid_size")
     private Integer gridSize;
 
+    /** Set once, at creation. Nothing polls a match from the server any more; the column is NOT NULL. */
     @Column(name = "last_polled_at", nullable = false)
     private LocalDateTime lastPolledAt;
 

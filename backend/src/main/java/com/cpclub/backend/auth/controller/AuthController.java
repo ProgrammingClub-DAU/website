@@ -7,12 +7,15 @@ import com.cpclub.backend.auth.service.AuthService;
 import com.cpclub.backend.auth.service.EmailVerificationService;
 import com.cpclub.backend.auth.service.ResendRateLimiter;
 import com.cpclub.backend.common.dto.ApiResponse;
+import com.cpclub.backend.security.jwt.AuthTokenFilter;
+import com.cpclub.backend.security.jwt.JwtUtils;
 import com.cpclub.backend.user.dto.UserResponseDto;
 import com.cpclub.backend.user.entity.User;
 import com.cpclub.backend.user.repository.UserRepository;
 import com.cpclub.backend.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -77,22 +80,37 @@ public class AuthController {
     }
 
     /**
-     * Swaps a valid session token for a fresh one, so an active member is never
-     * signed out. The browser calls it on each visit; see
-     * {@link AuthService#renewSession(String)}.
+     * Swaps a valid session token for a fresh one, so an active member is rarely
+     * asked to sign in. The browser calls it on each visit; see
+     * {@link AuthService#renewSession}.
      *
-     * @param principal the caller, from their current token
+     * @param request the caller's request, whose token names the session
      * @return the same payload as sign-in, with a new token
      */
     @PostMapping("/refresh")
     @Operation(summary = "Renew the current session token")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<AuthResponse>> refreshSession(java.security.Principal principal) {
-        if (principal == null || principal.getName() == null) {
+    public ResponseEntity<ApiResponse<AuthResponse>> refreshSession(HttpServletRequest request) {
+        JwtUtils.Session session = AuthTokenFilter.sessionOf(request);
+        if (session == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unauthorized");
         }
-        AuthResponse response = authService.renewSession(principal.getName());
+        AuthResponse response = authService.renewSession(session);
         return ResponseEntity.ok(ApiResponse.success(response, "Session renewed"));
+    }
+
+    /**
+     * Ends every session of the caller, for a lost device or a token that may have
+     * been stolen. The caller's own token stops working too.
+     *
+     * @param userDetails the authenticated caller
+     */
+    @PostMapping("/sign-out-everywhere")
+    @Operation(summary = "Sign out on all devices")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Void>> signOutEverywhere(@AuthenticationPrincipal UserDetails userDetails) {
+        authService.signOutEverywhere(userDetails.getUsername());
+        return ResponseEntity.ok(ApiResponse.success(null, "Signed out on all devices"));
     }
 
     /**

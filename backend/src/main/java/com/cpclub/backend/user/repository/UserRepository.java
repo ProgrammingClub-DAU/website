@@ -256,6 +256,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** Case-insensitive twin of {@link #existsByLeetcodeHandle}; LeetCode usernames are not case-sensitive. */
     Boolean existsByLeetcodeHandleIgnoreCase(String leetcodeHandle);
 
+    /** Ends every session the member has, by outdating the version their tokens carry. */
+    @Modifying
+    @Transactional
+    @Query(value = "UPDATE users SET token_version = token_version + 1 WHERE email = :email", nativeQuery = true)
+    int revokeSessions(@Param("email") String email);
+
     // ── Sync writes ──────────────────────────────────────────────────────────
     //
     // The syncs load every member at the start of a run and reach each one up to
@@ -264,6 +270,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // edit -- and one who changed a handle had the old handle written back. These
     // touch only the columns a sync owns, and only while the handle the data was
     // fetched for is still the member's handle.
+
+    /** Locks the member's row until the transaction ends. Empty when no handle is linked. See {@code HandleGuard}. */
+    @Query(value = "SELECT codeforces_handle FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> lockCodeforcesHandle(@Param("id") Long id);
+
+    /** As {@link #lockCodeforcesHandle}, for LeetCode. */
+    @Query(value = "SELECT leetcode_handle FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> lockLeetcodeHandle(@Param("id") Long id);
 
     @Modifying
     @Transactional

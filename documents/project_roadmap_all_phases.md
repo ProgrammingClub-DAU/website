@@ -60,11 +60,10 @@ This document serves as the long-term master plan for the Competitive Programmin
 *   **The Club Championship:**
     *   A specialized leaderboard that tracks overall standing across a "season" of multiple internal club contests.
 
-> **Status.** The Phase 3 backend is built: the sync pipeline, stats queries,
-> scores and weekly awards, and the calendar are merged; club contests and the
-> Championship, the blog workflow and comments, and RSVPs with reminder emails are
-> in review. The Phase 3 frontend pages and the production rollout have not
-> started. The plan is [phase_3_execution_playbook.md](phase_3_execution_playbook.md).
+> **Status.** Phase 3 is merged, backend and frontend: the sync pipeline, stats
+> boards, scores and weekly awards, practice suggestions, the calendar, club
+> contests and the Championship, the blog workflow and comments, and RSVPs.
+> Reminder emails are built and stay off until mail is configured. The plan is [phase_3_execution_playbook.md](phase_3_execution_playbook.md).
 
 ---
 

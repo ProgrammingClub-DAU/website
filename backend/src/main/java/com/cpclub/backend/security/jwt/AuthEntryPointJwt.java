@@ -39,7 +39,8 @@ public class AuthEntryPointJwt implements AuthenticationEntryPoint {
     private final ObjectMapper objectMapper;
 
     /**
-     * Produces a JSON HTTP 401 response instead of the default HTML/login redirect.
+     * Produces a JSON HTTP 401 response instead of the default HTML/login redirect, or 503 when the
+     * caller's token was valid but the member could not be loaded.
      *
      * @param request rejected HTTP request
      * @param response HTTP response to populate
@@ -56,6 +57,11 @@ public class AuthEntryPointJwt implements AuthenticationEntryPoint {
         log.debug("Unauthorized request to {}: {}", request.getRequestURI(), authException.getMessage());
 
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        if (AuthTokenFilter.memberLookupFailed(request)) {
+            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(AuthTokenFilter.LOOKUP_FAILED_MESSAGE));
+            return;
+        }
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
         ApiResponse<Void> apiResponse = ApiResponse.error("Unauthorized access: " + authException.getMessage());

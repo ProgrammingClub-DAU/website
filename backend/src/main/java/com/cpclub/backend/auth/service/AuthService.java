@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Locale;
 
 /**
@@ -88,30 +89,46 @@ public class AuthService {
                 .map(existing -> refresh(existing, token))
                 .orElseGet(() -> create(email, token));
 
-        return sessionFor(user);
+        return respond(user, new JwtUtils.Session(user.getEmail(), user.getTokenVersion(), Instant.now()));
     }
 
     /**
      * A fresh token for a member who is already signed in.
      *
      * <p>The browser calls this on each visit, so a member who keeps using the site
-     * is never signed out, and one who stays away longer than a token lasts signs in
-     * again. Only a valid token reaches this, so it cannot start a session; the
-     * account is looked up again in case it has been deleted since.</p>
+     * signs in again only when the session reaches its maximum length
+     * ({@code app.jwt.max-session-ms}), and one who stays away longer than a token
+     * lasts signs in again then. Only a valid token reaches this, so it cannot start a
+     * session; the account is looked up again in case it has been deleted since.</p>
      *
-     * @param email the address of the authenticated caller
+     * <p>The new token keeps the old one's sign-in time and version. Taking the version
+     * from the member instead would give a token that was revoked a moment ago a way
+     * back in.</p>
+     *
+     * @param session the session behind the caller's current token
      * @return a new token and the member's current details
      * @throws BadCredentialsException if the account no longer exists
      */
     @Transactional(readOnly = true)
-    public AuthResponse renewSession(String email) {
-        User user = userRepository.findByEmail(email)
+    public AuthResponse renewSession(JwtUtils.Session session) {
+        User user = userRepository.findByEmail(session.email())
                 .orElseThrow(() -> new BadCredentialsException("Your session has ended. Please sign in again."));
-        return sessionFor(user);
+        return respond(user, session);
     }
 
-    private AuthResponse sessionFor(User user) {
-        String jwt = jwtUtils.generateTokenFromEmail(user.getEmail(), user.getId(), user.getRole().name());
+    /**
+     * Signs a member out on every device, this one included: every token issued to them
+     * so far is refused from the next request on.
+     *
+     * @param email the address of the authenticated caller
+     */
+    public void signOutEverywhere(String email) {
+        userRepository.revokeSessions(email);
+        log.info("A member ended all of their sessions");
+    }
+
+    private AuthResponse respond(User user, JwtUtils.Session session) {
+        String jwt = jwtUtils.generateToken(session, user.getId(), user.getRole().name());
 
         return new AuthResponse(
                 jwt,
@@ -151,9 +168,9 @@ public class AuthService {
      * domain's Workspace actually issued, so it distinguishes a real university
      * account from a personal account that merely carries a similar address.</p>
      *
-     * <p>{@code hd} is absent for consumer accounts rather than wrong, so its
-     * absence is treated as a failure only once the address has already claimed
-     * the domain -- which is exactly the case worth refusing.</p>
+     * <p>{@code hd} is absent, not wrong, for accounts no Workspace issued. A token
+     * without it is still accepted when the address is verified and on the domain;
+     * a token naming a different domain is refused.</p>
      *
      * @return the verified, lower-cased address
      */

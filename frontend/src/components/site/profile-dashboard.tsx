@@ -20,6 +20,7 @@ import { ProfileLinksCard } from "@/components/site/profile-links-card";
 import { StatTile } from "@/components/site/stat-tile";
 import { PeriodToggle } from "@/components/site/period-toggle";
 import { PlatformMark } from "@/components/site/platform-mark";
+import { SignOutEverywhere } from "@/components/site/sign-out-everywhere";
 import { statsService } from "@/lib/services/stats";
 import { dashboardService, type ProfileUpdateRequest } from "@/lib/services/dashboard";
 import { PROFILE_PLATFORMS, profileUrl, usernameFrom } from "@/lib/platform-profiles";
@@ -860,6 +861,8 @@ function ProfileDashboardContent({
                   </button>
                 </div>
               </form>
+
+              <SignOutEverywhere />
             </div>
           )}
         </CardContent>
