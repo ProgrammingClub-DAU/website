@@ -5,6 +5,8 @@ import com.cpclub.backend.auth.dto.AuthResponse;
 import com.cpclub.backend.auth.dto.GoogleSignInRequest;
 import com.cpclub.backend.auth.service.AuthService;
 import com.cpclub.backend.common.exception.GlobalExceptionHandler;
+import com.cpclub.backend.security.jwt.AuthTokenFilter;
+import com.cpclub.backend.security.jwt.JwtUtils;
 import com.cpclub.backend.user.entity.AcademicYear;
 import com.cpclub.backend.user.entity.Role;
 import com.cpclub.backend.user.service.UserService;
@@ -159,20 +161,20 @@ class AuthControllerTest {
     @Test
     @DisplayName("POST /api/auth/refresh - a signed-in member gets a fresh token")
     void refreshSession_returnsNewToken() throws Exception {
-        when(authService.renewSession("202401226@dau.ac.in")).thenReturn(new AuthResponse(
+        JwtUtils.Session session = new JwtUtils.Session("202401226@dau.ac.in", 0, java.time.Instant.now());
+        when(authService.renewSession(session)).thenReturn(new AuthResponse(
                 "fresh-jwt", 1L, "Ravi Patel", "202401226@dau.ac.in",
                 Role.ROLE_USER, "ravi_cf", AcademicYear.SECOND_YEAR_ONWARDS));
 
         mockMvc.perform(post("/api/auth/refresh")
-                        .principal(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
-                                "202401226@dau.ac.in", null)))
+                        .requestAttr(AuthTokenFilter.class.getName() + ".SESSION", session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.token").value("fresh-jwt"));
     }
 
     @Test
     @DisplayName("POST /api/auth/refresh - without a session it is 401, never a new token")
-    void refreshSession_withoutPrincipalIs401() throws Exception {
+    void refreshSession_withoutSessionIs401() throws Exception {
         mockMvc.perform(post("/api/auth/refresh"))
                 .andExpect(status().isUnauthorized());
 

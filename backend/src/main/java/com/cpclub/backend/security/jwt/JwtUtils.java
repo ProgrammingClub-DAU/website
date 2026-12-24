@@ -10,13 +10,15 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Set;
 
 /**
  * Creates and verifies signed JSON Web Tokens used by the stateless security layer.
  *
- * <p>Tokens carry only the principal email, identifier, and authority. Signature and expiry
+ * <p>Tokens carry the principal email, identifier and authority, the member's token version
+ * and the time they signed in. Signature and expiry
  * validation happen before a request is considered authenticated.</p>
  */
 @Component
@@ -37,6 +39,28 @@ public class JwtUtils {
      */
     @Value("${app.jwt.expiration-ms:2592000000}")
     private long jwtExpirationMs;
+
+    /**
+     * How long one sign-in can last, however often its token is renewed. 90 days by
+     * default. Renewal asks only for a valid token, so without a limit whoever held a
+     * stolen one could renew it for ever, and someone who had lost their university
+     * account would never be asked for it again.
+     */
+    @Value("${app.jwt.max-session-ms:7776000000}")
+    private long maxSessionMs;
+
+    private static final String VERSION_CLAIM = "ver";
+    private static final String SIGNED_IN_AT_CLAIM = "auth_time";
+
+    /**
+     * What a verified token says about its session.
+     *
+     * @param email member the token was issued to
+     * @param version the member's token version at the time; see {@code User.tokenVersion}
+     * @param signedInAt when the member last signed in with Google; renewal keeps it
+     */
+    public record Session(String email, int version, Instant signedInAt) {
+    }
 
     /**
      * Secrets that must never sign a real token.
@@ -104,38 +128,49 @@ public class JwtUtils {
     }
 
     /**
-     * Issues a token directly after registration, before a login authentication exists.
+     * Issues a token for a session, at sign-in or on renewal.
      *
-     * @param email user email stored as the token subject
+     * @param session the member and the sign-in the token belongs to
      * @param id persisted user identifier
      * @param role authorization role claim
-     * @return compact signed JWT
+     * @return compact signed JWT, never valid past the session's maximum length
      */
-    public String generateTokenFromEmail(String email, Long id, String role) {
+    public String generateToken(Session session, Long id, String role) {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plusMillis(jwtExpirationMs);
+        Instant sessionEnds = session.signedInAt().plusMillis(maxSessionMs);
         return Jwts.builder()
-                .subject(email)
+                .subject(session.email())
                 .claim("id", id)
                 .claim("role", role)
-                .issuedAt(new Date())
-                .expiration(new Date((new Date()).getTime() + jwtExpirationMs))
+                .claim(VERSION_CLAIM, session.version())
+                .claim(SIGNED_IN_AT_CLAIM, session.signedInAt().getEpochSecond())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiresAt.isBefore(sessionEnds) ? expiresAt : sessionEnds))
                 .signWith(key(), Jwts.SIG.HS256)
                 .compact();
     }
 
     /**
-     * Extracts the authenticated email subject from a verified JWT.
+     * Reads the session out of a token, verifying it.
+     *
+     * <p>Tokens issued before the version and sign-in time were added carry neither.
+     * They count as version 0, and as signed in when they were issued.</p>
      *
      * @param token compact JWT string
-     * @return email subject embedded in the token
      * @throws JwtException if the token cannot be verified or parsed
      */
-    public String getUserNameFromJwtToken(String token) {
-        return Jwts.parser()
+    public Session parseSession(String token) {
+        Claims claims = Jwts.parser()
                 .verifyWith(key())
                 .build()
                 .parseSignedClaims(token)
-                .getPayload()
-                .getSubject();
+                .getPayload();
+        int version = claims.get(VERSION_CLAIM) instanceof Number v ? v.intValue() : 0;
+        Instant signedInAt = claims.get(SIGNED_IN_AT_CLAIM) instanceof Number seconds
+                ? Instant.ofEpochSecond(seconds.longValue())
+                : claims.getIssuedAt().toInstant();
+        return new Session(claims.getSubject(), version, signedInAt);
     }
 
     /**

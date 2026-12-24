@@ -121,7 +121,9 @@ Design decisions behind the sync:
 The browser gets an ID token from Google. The API checks its signature, issuer,
 audience (this site's client ID) and expiry, then the email domain and Google's
 hosted-domain claim. It then issues the site's own JWT, valid for 30 days and
-renewed on each visit. No passwords are stored. Roles are read from the database
+renewed on each visit, for up to 90 days after the sign-in. Members can end all
+their sessions from their profile, which revokes every token issued to them. No
+passwords are stored. Roles are read from the database
 on every request, so a role change applies at once.
 
 ### Fitting in free tiers

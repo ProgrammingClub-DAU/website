@@ -149,7 +149,8 @@ export default function PrivacyPage() {
             </p>
             <p className="mt-3">
               Your browser keeps your sign-in session and your light or dark theme choice in local
-              storage, so you stay signed in between visits. Signing out removes the session.
+              storage, so you stay signed in between visits. Signing out removes the session, and
+              your profile settings can end it on all of your devices at once.
             </p>
           </div>
 
