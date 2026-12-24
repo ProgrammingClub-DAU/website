@@ -1,0 +1,183 @@
+package com.cpclub.backend.user;
+
+import com.cpclub.backend.codeforces.client.CodeforcesApiClient;
+import com.cpclub.backend.codeforces.dto.CfAuthor;
+import com.cpclub.backend.codeforces.dto.CfProblem;
+import com.cpclub.backend.codeforces.dto.CfRatingChange;
+import com.cpclub.backend.codeforces.dto.CfSubmission;
+import com.cpclub.backend.codeforces.service.CodeforcesSyncService;
+import com.cpclub.backend.leetcode.service.LeetCodeSyncService;
+import com.cpclub.backend.score.service.MemberScoreService;
+import com.cpclub.backend.support.PostgresIntegrationTest;
+import com.cpclub.backend.user.dto.UserProfileUpdateRequest;
+import com.cpclub.backend.user.entity.User;
+import com.cpclub.backend.user.repository.UserRepository;
+import com.cpclub.backend.user.service.MemberStatsSyncService;
+import com.cpclub.backend.user.service.UserService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Linking or changing a handle, through the real refresh queue and worker against
+ * real PostgreSQL. Only the calls to Codeforces and LeetCode, and the club-wide
+ * score computation, are stubbed.
+ */
+class MemberHandleSyncIntegrationTest extends PostgresIntegrationTest {
+
+    private static final String OLD = "handle_sync_old";
+    private static final String NEW = "handle_sync_new";
+
+    @MockitoBean private CodeforcesApiClient codeforces;
+    @MockitoBean private CodeforcesSyncService ratingSync;
+    @MockitoBean private LeetCodeSyncService leetCodeSync;
+    @MockitoBean private MemberScoreService scores;
+
+    @Autowired private UserService userService;
+    @Autowired private MemberStatsSyncService queue;
+    @Autowired private UserRepository userRepository;
+    @Autowired private TransactionTemplate transaction;
+    @Autowired private JdbcTemplate jdbc;
+
+    private Long memberId;
+
+    @BeforeEach
+    void setUp() {
+        memberId = userRepository.save(User.builder().name("Handle Sync").email("handle-sync@dau.ac.in").build()).getId();
+        when(codeforces.userStatus(eq(NEW), eq(1), anyInt())).thenReturn(List.of(solve(992002, 40)));
+    }
+
+    @AfterEach
+    void tearDown() {
+        await(() -> !queue.isQueued(memberId));
+        jdbc.update("DELETE FROM users WHERE id = ?", memberId);
+        jdbc.update("DELETE FROM cf_problems WHERE contest_id IN (992001, 992002)");
+    }
+
+    @Test
+    @DisplayName("A first handle is synced: the refresh starts only after the profile has committed")
+    void firstHandleIsSynced() {
+        transaction.executeWithoutResult(status -> {
+            linkThroughProfile(NEW);
+            // A refresh queued too early runs here, before the handle is visible to it.
+            await(() -> !queue.isQueued(memberId));
+        });
+
+        await(this::synced);
+        assertEquals(List.of("992002/A"), solvedProblems());
+    }
+
+    @Test
+    @DisplayName("A profile save that rolls back queues nothing")
+    void rolledBackSaveQueuesNothing() {
+        transaction.executeWithoutResult(status -> {
+            linkThroughProfile(NEW);
+            status.setRollbackOnly();
+        });
+
+        assertFalse(queue.isQueued(memberId));
+        verify(codeforces, never()).userStatus(anyString(), anyInt(), anyInt());
+    }
+
+    @Test
+    @DisplayName("Changing the handle while its solves are being fetched keeps only the new account's solves")
+    void handleChangedWhileFetchingSolves() {
+        when(codeforces.userStatus(eq(OLD), eq(1), anyInt())).thenAnswer(call -> {
+            linkThroughProfile(NEW);
+            return List.of(solve(992001, 30));
+        });
+
+        linkThroughProfile(OLD);
+
+        await(this::synced);
+        assertEquals(List.of("992002/A"), solvedProblems());
+        assertEquals(40L, userRepository.findById(memberId).orElseThrow().getCfLastSubmissionId());
+    }
+
+    @Test
+    @DisplayName("Changing the handle while its contests are being fetched keeps none of the old account's contests")
+    void handleChangedWhileFetchingContests() {
+        when(codeforces.userRating(OLD)).thenAnswer(call -> {
+            linkThroughProfile(NEW);
+            CfRatingChange change = new CfRatingChange();
+            change.setContestId(1700);
+            change.setContestName("Old account's contest");
+            change.setRatingUpdateTimeSeconds(1_600_000_000L);
+            return List.of(change);
+        });
+
+        linkThroughProfile(OLD);
+
+        await(() -> synced() && !queue.isQueued(memberId));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM contest_participations WHERE user_id = ?", Integer.class, memberId));
+        assertEquals(List.of("992002/A"), solvedProblems());
+    }
+
+    private void linkThroughProfile(String handle) {
+        userService.updateProfile(memberId, new UserProfileUpdateRequest(
+                "Handle Sync", null, handle, null, null, null, null, null, null, null, null, null));
+    }
+
+    /** The new account's solves have been read to the end. */
+    private boolean synced() {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT cf_synced_at IS NOT NULL AND codeforces_handle = ? FROM users WHERE id = ?",
+                Boolean.class, NEW, memberId));
+    }
+
+    private List<String> solvedProblems() {
+        return jdbc.queryForList("""
+                SELECT p.problem_key FROM cf_solves s JOIN cf_problems p ON p.id = s.problem_id
+                WHERE s.user_id = ? ORDER BY 1
+                """, String.class, memberId);
+    }
+
+    private static void await(BooleanSupplier condition) {
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        assertTrue(condition.getAsBoolean(), "timed out waiting for the refresh");
+    }
+
+    private static CfSubmission solve(int contestId, long id) {
+        CfProblem problem = new CfProblem();
+        problem.setContestId(contestId);
+        problem.setIndex("A");
+        problem.setName("Problem " + contestId);
+        CfAuthor author = new CfAuthor();
+        author.setParticipantType("PRACTICE");
+        CfSubmission sub = new CfSubmission();
+        sub.setId(id);
+        sub.setContestId(contestId);
+        sub.setCreationTimeSeconds(id * 100);
+        sub.setProblem(problem);
+        sub.setVerdict("OK");
+        sub.setAuthor(author);
+        return sub;
+    }
+}

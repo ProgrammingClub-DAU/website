@@ -265,6 +265,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // touch only the columns a sync owns, and only while the handle the data was
     // fetched for is still the member's handle.
 
+    /** Locks the member's row until the transaction ends. Empty when no handle is linked. See {@code HandleGuard}. */
+    @Query(value = "SELECT codeforces_handle FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> lockCodeforcesHandle(@Param("id") Long id);
+
+    /** As {@link #lockCodeforcesHandle}, for LeetCode. */
+    @Query(value = "SELECT leetcode_handle FROM users WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<String> lockLeetcodeHandle(@Param("id") Long id);
+
     @Modifying
     @Transactional
     @Query("UPDATE User u SET u.rating = :rating, u.maxRating = :maxRating, u.cfHandleInvalidAt = NULL "

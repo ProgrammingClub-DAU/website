@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -38,7 +40,8 @@ import java.util.concurrent.TimeUnit;
  * exhaust a 512 MB instance. Requests now go to a single worker with a bounded
  * queue, a member already queued is not queued again, and a member may ask once
  * every {@link #COOLDOWN}. A handle change skips the cooldown: there is new data
- * to fetch.</p>
+ * to fetch, and one made while that member is being refreshed runs another
+ * refresh afterwards.</p>
  */
 @Slf4j
 @Service
@@ -61,6 +64,8 @@ public class MemberStatsSyncService {
     private boolean resumeOnStartup = true;
 
     private final Set<Long> queued = ConcurrentHashMap.newKeySet();
+    /** Members whose handle changed since their current refresh began: it must run once more. */
+    private final Set<Long> refreshAgain = ConcurrentHashMap.newKeySet();
     private final Map<Long, Instant> lastRequested = new ConcurrentHashMap<>();
 
     /** One worker: every call it makes queues behind the same per-host rate limiters anyway. */
@@ -108,9 +113,36 @@ public class MemberStatsSyncService {
         return enqueue(userId);
     }
 
-    /** Queues a refresh after a handle change. No cooldown. */
-    public boolean requestAfterHandleChange(Long userId) {
-        return enqueue(userId);
+    /**
+     * Queues a refresh after a handle change, once the change has committed. No cooldown.
+     *
+     * <p>Callers save the handle in a transaction. Queued straight away, the worker
+     * read the member before that transaction committed: it saw no handle, or the
+     * old one, and the new account waited for the next six-hourly sync.</p>
+     */
+    public void requestAfterHandleChange(Long userId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            refreshForNewHandle(userId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                refreshForNewHandle(userId);
+            }
+        });
+    }
+
+    private void refreshForNewHandle(Long userId) {
+        // Marked first: a refresh already running for this member checks the mark when it ends.
+        refreshAgain.add(userId);
+        try {
+            enqueue(userId);
+        } catch (TooManyRequestsException e) {
+            // The handle is saved, so this must not fail the request.
+            refreshAgain.remove(userId);
+            log.warn("Refresh queue is full; member {}'s new handle waits for the scheduled sync", userId);
+        }
     }
 
     /**
@@ -144,9 +176,11 @@ public class MemberStatsSyncService {
         try {
             executor.execute(() -> {
                 try {
+                    refreshAgain.remove(userId);
                     refresh(userId);
                 } finally {
                     queued.remove(userId);
+                    if (refreshAgain.contains(userId)) refreshForNewHandle(userId);
                 }
             });
             return true;
