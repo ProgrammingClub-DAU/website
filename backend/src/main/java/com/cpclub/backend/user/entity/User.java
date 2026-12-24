@@ -2,6 +2,7 @@ package com.cpclub.backend.user.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -180,6 +181,16 @@ public class User {
     @Column(name = "notify_contests", nullable = false)
     @Builder.Default
     private boolean notifyContests = false;
+
+    /**
+     * The version a session token must carry to be accepted; raised to sign the
+     * member out everywhere. Not updatable: saving a {@code User} writes every column
+     * as it was when loaded, and a save that crossed a sign-out would have brought the
+     * revoked tokens back to life. Only {@code UserRepository.revokeSessions} changes it.
+     */
+    @Column(name = "token_version", nullable = false, updatable = false)
+    @ColumnDefault("0")
+    private int tokenVersion;
 
     /**
      * Convenience constructor used by tests and simple creation flows.

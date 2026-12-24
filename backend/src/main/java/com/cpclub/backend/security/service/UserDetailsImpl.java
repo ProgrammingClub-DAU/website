@@ -34,6 +34,9 @@ public class UserDetailsImpl implements UserDetails {
 
     private Collection<? extends GrantedAuthority> authorities;
 
+    /** The version a token must carry to be accepted for this member. */
+    private int tokenVersion;
+
     /**
      * Creates security user details and a single authority from a persisted user role.
      *
@@ -50,7 +53,8 @@ public class UserDetailsImpl implements UserDetails {
                 user.getName(),
                 user.getEmail(),
                 user.getPassword(),
-                authorities
+                authorities,
+                user.getTokenVersion()
         );
     }
 

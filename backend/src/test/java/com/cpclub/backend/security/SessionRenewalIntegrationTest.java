@@ -20,6 +20,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,6 +48,9 @@ class SessionRenewalIntegrationTest {
     @Autowired
     private JwtUtils jwtUtils;
 
+    @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
     private MockMvc mockMvc;
     private User member;
 
@@ -66,7 +70,7 @@ class SessionRenewalIntegrationTest {
     @Test
     @DisplayName("A valid token is exchanged for a fresh, valid token for the same member")
     void validTokenIsRenewed() throws Exception {
-        String current = jwtUtils.generateTokenFromEmail(EMAIL, member.getId(), Role.ROLE_USER.name());
+        String current = jwtUtils.generateToken(session(EMAIL), member.getId(), Role.ROLE_USER.name());
 
         MvcResult result = mockMvc.perform(post("/api/auth/refresh")
                         .header("Authorization", "Bearer " + current))
@@ -76,7 +80,7 @@ class SessionRenewalIntegrationTest {
 
         String fresh = com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.data.token");
         assertTrue(jwtUtils.validateJwtToken(fresh));
-        assertEquals(EMAIL, jwtUtils.getUserNameFromJwtToken(fresh));
+        assertEquals(EMAIL, jwtUtils.parseSession(fresh).email());
     }
 
     @Test
@@ -92,5 +96,71 @@ class SessionRenewalIntegrationTest {
         mockMvc.perform(post("/api/auth/refresh")
                         .header("Authorization", "Bearer not.a.token"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Renewal keeps the original sign-in time, so it cannot extend a session for ever")
+    void renewalKeepsTheSignInTime() throws Exception {
+        JwtUtils.Session monthOld = new JwtUtils.Session(EMAIL, 0,
+                java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).minusSeconds(30 * 86_400));
+
+        MvcResult result = mockMvc.perform(post("/api/auth/refresh").header("Authorization", bearer(monthOld)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String fresh = com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.data.token");
+        assertEquals(monthOld, jwtUtils.parseSession(fresh));
+    }
+
+    @Test
+    @DisplayName("Signing out everywhere refuses every token issued so far, and only this member's")
+    void signOutEverywhereRevokesEveryToken() throws Exception {
+        User other = userRepository.saveAndFlush(User.builder().name("Someone Else")
+                .email("session-other-test@dau.ac.in").role(Role.ROLE_USER).build());
+        String phone = bearer(session(EMAIL));
+        String laptop = bearer(new JwtUtils.Session(EMAIL, 0, java.time.Instant.now().minusSeconds(3600)));
+
+        mockMvc.perform(post("/api/auth/sign-out-everywhere").header("Authorization", phone))
+                .andExpect(status().isOk());
+        entityManager.clear();
+
+        for (String revoked : java.util.List.of(phone, laptop)) {
+            mockMvc.perform(get("/api/auth/me").header("Authorization", revoked)).andExpect(status().isUnauthorized());
+            mockMvc.perform(post("/api/auth/refresh").header("Authorization", revoked)).andExpect(status().isUnauthorized());
+        }
+        mockMvc.perform(get("/api/auth/me").header("Authorization", bearer(session(other.getEmail()))))
+                .andExpect(status().isOk());
+        // Signing in again gives a token at the new version.
+        mockMvc.perform(get("/api/auth/me").header("Authorization",
+                        bearer(new JwtUtils.Session(EMAIL, 1, java.time.Instant.now()))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Saving a member loaded before the sign-out does not bring the old tokens back")
+    void aStaleSaveDoesNotUndoTheSignOut() {
+        User stale = userRepository.findByEmail(EMAIL).orElseThrow();
+        userRepository.revokeSessions(EMAIL);
+        stale.setName("Renamed");
+        userRepository.saveAndFlush(stale);
+        entityManager.clear();
+
+        User reloaded = userRepository.findByEmail(EMAIL).orElseThrow();
+        assertEquals("Renamed", reloaded.getName());
+        assertEquals(1, reloaded.getTokenVersion());
+    }
+
+    @Test
+    @DisplayName("Signing out everywhere needs a session")
+    void signOutEverywhereNeedsASession() throws Exception {
+        mockMvc.perform(post("/api/auth/sign-out-everywhere")).andExpect(status().isUnauthorized());
+    }
+
+    private String bearer(JwtUtils.Session session) {
+        return "Bearer " + jwtUtils.generateToken(session, member.getId(), Role.ROLE_USER.name());
+    }
+
+    private static JwtUtils.Session session(String email) {
+        return new JwtUtils.Session(email, 0, java.time.Instant.now());
     }
 }

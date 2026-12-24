@@ -50,7 +50,7 @@ class DatabaseOutageAuthTest {
         mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(SecurityMockMvcConfigurers.springSecurity())
                 .build();
-        bearer = "Bearer " + jwtUtils.generateTokenFromEmail(EMAIL, 1L, Role.ROLE_USER.name());
+        bearer = "Bearer " + jwtUtils.generateToken(session(EMAIL), 1L, Role.ROLE_USER.name());
     }
 
     @Test
@@ -96,5 +96,9 @@ class DatabaseOutageAuthTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/auth/refresh").header("Authorization", bearer))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private static JwtUtils.Session session(String email) {
+        return new JwtUtils.Session(email, 0, java.time.Instant.now());
     }
 }

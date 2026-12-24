@@ -51,6 +51,8 @@ class AuthServiceTest {
 
     private static final String DOMAIN = "dau.ac.in";
     private static final String MEMBER_EMAIL = "202401226@dau.ac.in";
+    private static final JwtUtils.Session SESSION =
+            new JwtUtils.Session(MEMBER_EMAIL, 0, java.time.Instant.parse("2026-12-01T10:00:00Z"));
 
     @Mock
     private UserRepository userRepository;
@@ -129,7 +131,7 @@ class AuthServiceTest {
         givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, "Ravi Patel", "https://lh3.google/photo.jpg"));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.empty());
         whenSavedGetsAnId(42L);
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         AuthResponse response = signIn();
 
@@ -152,7 +154,7 @@ class AuthServiceTest {
         givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, "Ravi Patel", null));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.empty());
         whenSavedGetsAnId(42L);
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         assertNull(signIn().academicYear());
     }
@@ -163,7 +165,7 @@ class AuthServiceTest {
         givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, null, null));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.empty());
         whenSavedGetsAnId(42L);
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         signIn();
 
@@ -180,7 +182,7 @@ class AuthServiceTest {
         User existing = existingMember();
         givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, "Ravi Patel", "https://lh3.google/photo.jpg"));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.of(existing));
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         AuthResponse response = signIn();
 
@@ -196,7 +198,7 @@ class AuthServiceTest {
         User existing = existingMember();
         givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, "RAVI PATEL (STUDENT)", "https://lh3.google/photo.jpg"));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.of(existing));
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         signIn();
 
@@ -212,7 +214,7 @@ class AuthServiceTest {
         givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, "Ravi Patel", "https://lh3.google/photo.jpg"));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.of(existing));
         when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         signIn();
 
@@ -225,10 +227,28 @@ class AuthServiceTest {
     void shouldNormaliseTheAddress() {
         givenGoogleReturns(tokenWithProfile("202401226@DAU.AC.IN", "Ravi Patel", null));
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.of(existingMember()));
-        when(jwtUtils.generateTokenFromEmail(anyString(), anyLong(), anyString())).thenReturn("our-jwt");
+        when(jwtUtils.generateToken(any(), anyLong(), anyString())).thenReturn("our-jwt");
 
         assertNotNull(signIn());
         verify(userRepository).findByEmail(MEMBER_EMAIL);
+    }
+
+    @Test
+    @DisplayName("A sign-in starts a new session at the member's current token version")
+    void shouldStartANewSessionOnSignIn() {
+        User existing = existingMember();
+        existing.setTokenVersion(4);
+        givenGoogleReturns(tokenWithProfile(MEMBER_EMAIL, "Ravi Patel", null));
+        when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.of(existing));
+        java.time.Instant before = java.time.Instant.now();
+
+        signIn();
+
+        ArgumentCaptor<JwtUtils.Session> session = ArgumentCaptor.forClass(JwtUtils.Session.class);
+        verify(jwtUtils).generateToken(session.capture(), anyLong(), anyString());
+        assertEquals(MEMBER_EMAIL, session.getValue().email());
+        assertEquals(4, session.getValue().version());
+        assertTrue(!session.getValue().signedInAt().isBefore(before));
     }
 
     // ----------------------------------------------------------------- renewal
@@ -237,9 +257,9 @@ class AuthServiceTest {
     @DisplayName("Renewing a session issues a new token from the member's current account")
     void shouldRenewTheSessionOfAnExistingMember() {
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.of(existingMember()));
-        when(jwtUtils.generateTokenFromEmail(MEMBER_EMAIL, 7L, Role.ROLE_USER.name())).thenReturn("fresh-jwt");
+        when(jwtUtils.generateToken(SESSION, 7L, Role.ROLE_USER.name())).thenReturn("fresh-jwt");
 
-        AuthResponse response = authService.renewSession(MEMBER_EMAIL);
+        AuthResponse response = authService.renewSession(SESSION);
 
         assertEquals("fresh-jwt", response.token());
         assertEquals(7L, response.id());
@@ -252,8 +272,8 @@ class AuthServiceTest {
     void shouldRefuseToRenewForAMissingAccount() {
         when(userRepository.findByEmail(MEMBER_EMAIL)).thenReturn(Optional.empty());
 
-        assertThrows(BadCredentialsException.class, () -> authService.renewSession(MEMBER_EMAIL));
-        verify(jwtUtils, never()).generateTokenFromEmail(anyString(), anyLong(), anyString());
+        assertThrows(BadCredentialsException.class, () -> authService.renewSession(SESSION));
+        verify(jwtUtils, never()).generateToken(any(), anyLong(), anyString());
     }
 
     // ------------------------------------------------------------------ helpers

@@ -256,6 +256,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** Case-insensitive twin of {@link #existsByLeetcodeHandle}; LeetCode usernames are not case-sensitive. */
     Boolean existsByLeetcodeHandleIgnoreCase(String leetcodeHandle);
 
+    /** Ends every session the member has, by outdating the version their tokens carry. */
+    @Modifying
+    @Transactional
+    @Query(value = "UPDATE users SET token_version = token_version + 1 WHERE email = :email", nativeQuery = true)
+    int revokeSessions(@Param("email") String email);
+
     // ── Sync writes ──────────────────────────────────────────────────────────
     //
     // The syncs load every member at the start of a run and reach each one up to
