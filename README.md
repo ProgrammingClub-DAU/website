@@ -103,9 +103,10 @@ Design decisions behind the sync:
   stored cursor. Each page (500 submissions on a first sync) is written with
   batched `ON CONFLICT` upserts in one transaction, keeping each problem's
   earliest accepted submission.
-- **No lost profile edits.** A sync touches only the columns it owns, and only
-  while the member still has the handle the data was fetched for. A member who
-  edits their profile mid-sync keeps their edit.
+- **No lost profile edits, no mixed histories.** A sync touches only the columns it
+  owns. Ratings, solves, attempts and contests are stored only while the member
+  still has the handle they were fetched for, checked under a lock on the member's
+  row. A handle change queues its refresh after the change has committed.
 - **No transaction held across network calls.** The pool has three connections,
   so a rate-limited loop never holds one.
 - **One run per job at a time.** A guard skips a job that is already running,

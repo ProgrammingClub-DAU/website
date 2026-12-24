@@ -8,6 +8,7 @@ import com.cpclub.backend.sync.event.SyncTriggerEvent;
 import com.cpclub.backend.sync.service.SyncRunRecorder;
 import com.cpclub.backend.user.entity.User;
 import com.cpclub.backend.user.repository.UserRepository;
+import com.cpclub.backend.user.service.HandleGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -43,6 +44,7 @@ public class LeetCodeTotalsSnapshotService {
     private final LeetCodeSyncService leetCodeSyncService;
     private final PlatformDailyTotalRepository platformDailyTotalRepository;
     private final SyncRunRecorder syncRunRecorder;
+    private final HandleGuard handleGuard;
     private final Clock clock; // Injected to resolve timezone correctly (D1, D31)
 
     /**
@@ -97,7 +99,8 @@ public class LeetCodeTotalsSnapshotService {
 
     @Transactional
     public void captureSingleUser(User user, LocalDate today) {
-        if (user.getLeetcodeTotalSolved() != null) {
+        if (user.getLeetcodeTotalSolved() == null) return;
+        handleGuard.writeIfCurrent(user, Platform.LEETCODE, () -> {
             if (platformDailyTotalRepository.findByUserAndPlatformAndCapturedOn(user, Platform.LEETCODE.name(), today).isEmpty()) {
                 PlatformDailyTotal total = PlatformDailyTotal.builder()
                     .user(user)
@@ -110,7 +113,7 @@ public class LeetCodeTotalsSnapshotService {
                     .build();
                 platformDailyTotalRepository.save(total);
             }
-        }
+        });
     }
 
     @EventListener(condition = "#event.job.name() == 'LC_TOTALS'")

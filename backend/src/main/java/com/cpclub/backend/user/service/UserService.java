@@ -386,6 +386,9 @@ public class UserService {
      * account kept the old account's place on the leaderboard indefinitely.
      */
     private void resetCodeforcesData(User user) {
+        // Before the deletes: a sync still storing the old account's data holds this
+        // lock until it commits, and its rows must be there to be deleted.
+        userRepository.lockCodeforcesHandle(user.getId());
         user.setCfLastSubmissionId(null);
         user.setCfSyncedAt(null);
         user.setCfHandleInvalidAt(null);
@@ -398,6 +401,7 @@ public class UserService {
 
     /** As {@link #resetCodeforcesData}, for LeetCode; that previously kept everything. */
     private void resetLeetcodeData(User user) {
+        userRepository.lockLeetcodeHandle(user.getId());
         user.setLeetcodeRating(null);
         user.setLeetcodeTotalSolved(null);
         user.setLeetcodeEasySolved(null);

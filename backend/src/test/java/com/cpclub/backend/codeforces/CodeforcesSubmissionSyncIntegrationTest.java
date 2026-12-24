@@ -27,6 +27,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -131,6 +133,30 @@ class CodeforcesSubmissionSyncIntegrationTest extends PostgresIntegrationTest {
         assertEquals(new Solve(at(8000), 108, "VIRTUAL"), solves.get("990001/D"));
         assertEquals(1200, problemRepository.findByProblemKey("990001/A").orElseThrow().getRating());
         assertEquals(108L, userRepository.findById(member.getId()).orElseThrow().getCfLastSubmissionId());
+    }
+
+    @Test
+    @DisplayName("A page that fails keeps earlier pages, leaves the cursor unset, and a retry completes the history")
+    void pageFailureThenRetry() {
+        when(codeforces.userStatus(HANDLE, 1, 500)).thenReturn(List.of(
+                sub(106, "A", "OK", 6000, "PRACTICE", null)));
+        when(codeforces.userStatus(HANDLE, 501, 500))
+                .thenThrow(new CodeforcesApiClient.CodeforcesApiException("HTTP 503"))
+                .thenReturn(List.of(sub(101, "A", "OK", 1000, "PRACTICE", null),
+                        sub(100, "C", "OK", 900, "PRACTICE", 800)));
+
+        assertThrows(CodeforcesApiClient.CodeforcesApiException.class, () -> syncService.syncMember(member));
+
+        assertEquals(Map.of("990001/A", new Solve(at(6000), 106, "PRACTICE")), solves());
+        User afterFailure = userRepository.findById(member.getId()).orElseThrow();
+        assertNull(afterFailure.getCfLastSubmissionId());
+        assertNull(afterFailure.getCfSyncedAt());
+
+        syncService.syncMember(afterFailure);
+
+        assertEquals(Map.of("990001/A", new Solve(at(1000), 101, "PRACTICE"),
+                "990001/C", new Solve(at(900), 100, "PRACTICE")), solves());
+        assertEquals(106L, userRepository.findById(member.getId()).orElseThrow().getCfLastSubmissionId());
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.cpclub.backend.sync.event.SyncTriggerEvent;
 import com.cpclub.backend.sync.service.SyncRunRecorder;
 import com.cpclub.backend.user.entity.User;
 import com.cpclub.backend.user.repository.UserRepository;
+import com.cpclub.backend.user.service.HandleGuard;
 import com.google.common.util.concurrent.RateLimiter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -40,8 +41,9 @@ import java.util.stream.Collectors;
  * LeetCode contest history.
  *
  * <p>Every timestamp is UTC (D31). None of these methods is transactional: each
- * save commits on its own, so one member's bad data cannot roll back another's,
- * and no connection is held across a rate-limited HTTP call.</p>
+ * member's rows are saved in one transaction of their own, through
+ * {@link HandleGuard}, so one member's bad data cannot roll back another's, and no
+ * connection is held across a rate-limited HTTP call.</p>
  */
 @Service
 @Slf4j
@@ -72,6 +74,7 @@ public class ContestHistorySyncService {
     private final SyncRunRecorder syncRunRecorder;
     private final RateLimiter leetcodeRateLimiter;
     private final RestTemplate restTemplate;
+    private final HandleGuard handleGuard;
     private final JsonMapper json = JsonMapper.builder().build();
 
     public ContestHistorySyncService(
@@ -80,7 +83,8 @@ public class ContestHistorySyncService {
             UserRepository userRepository,
             SyncRunRecorder syncRunRecorder,
             @Qualifier("leetcodeRateLimiter") RateLimiter leetcodeRateLimiter,
-            RestTemplate restTemplate
+            RestTemplate restTemplate,
+            HandleGuard handleGuard
     ) {
         this.codeforcesApiClient = codeforcesApiClient;
         this.contestParticipationRepository = contestParticipationRepository;
@@ -88,6 +92,7 @@ public class ContestHistorySyncService {
         this.syncRunRecorder = syncRunRecorder;
         this.leetcodeRateLimiter = leetcodeRateLimiter;
         this.restTemplate = restTemplate;
+        this.handleGuard = handleGuard;
     }
 
     /** Replaced wholesale on refresh, so readers on other threads never see a half-built map. */
@@ -115,7 +120,10 @@ public class ContestHistorySyncService {
 
     public void syncCodeforcesRated(User user, List<CfRatingChange> ratingChanges) {
         if (ratingChanges == null || ratingChanges.isEmpty()) return;
+        handleGuard.writeIfCurrent(user, Platform.CODEFORCES, () -> saveRated(user, ratingChanges));
+    }
 
+    private void saveRated(User user, List<CfRatingChange> ratingChanges) {
         Map<String, ContestParticipation> existing = existingByContestId(user, Platform.CODEFORCES);
         for (CfRatingChange rc : ratingChanges) {
             if (rc.getContestId() == null) continue;
@@ -161,7 +169,10 @@ public class ContestHistorySyncService {
     public void syncCodeforcesUnrated(User user, Set<Integer> contestIds) {
         if (contestIds == null || contestIds.isEmpty()) return;
         refreshCodeforcesContestCache();
+        handleGuard.writeIfCurrent(user, Platform.CODEFORCES, () -> saveUnrated(user, contestIds));
+    }
 
+    private void saveUnrated(User user, Set<Integer> contestIds) {
         Map<String, ContestParticipation> existing = existingByContestId(user, Platform.CODEFORCES);
         for (Integer cid : contestIds) {
             String externalContestId = String.valueOf(cid);
@@ -247,7 +258,10 @@ public class ContestHistorySyncService {
         JsonNode history = data.path("userContestRankingHistory");
         // Null history is LeetCode's answer for a valid user who has never contested.
         if (!history.isArray()) return;
+        handleGuard.writeIfCurrent(user, Platform.LEETCODE, () -> saveLeetCodeHistory(user, history));
+    }
 
+    private void saveLeetCodeHistory(User user, JsonNode history) {
         Map<String, ContestParticipation> existing = existingByContestId(user, Platform.LEETCODE);
         Integer prevRating = null;
         for (JsonNode entry : history) {
