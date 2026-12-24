@@ -18,7 +18,7 @@ Sign-in is limited to `@dau.ac.in` Google accounts.
 | --- | --- | --- |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Vercel |
 | Backend | Java 17, Spring Boot 4, Spring Security, Spring Data JPA | Render (Docker, 512 MB) |
-| Database | PostgreSQL, schema owned by 32 Flyway migrations | Supabase |
+| Database | PostgreSQL, schema owned by 34 Flyway migrations | Supabase |
 | Sign-in | Google Identity Services (ID tokens), then the site's own JWT | — |
 | Images | Cloudinary, uploaded from the browser | Cloudinary |
 | CI | GitHub Actions: backend build and tests, frontend lint and build | GitHub |
@@ -179,7 +179,7 @@ on a different setup; the table above replaces it.
 
 ## Testing
 
-- **Backend:** about 490 JUnit tests in 81 classes. Integration tests run on a
+- **Backend:** about 540 JUnit tests in 84 classes. Integration tests run on a
   real PostgreSQL through Testcontainers, and one test applies every Flyway
   migration to an empty database and validates the entities against it. Docker
   must be running.

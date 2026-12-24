@@ -14,8 +14,8 @@ USER spring:spring
 COPY --from=build /app/target/*.jar app.jar
 
 # Baked in rather than left to the hosting dashboard. Without it the container
-# silently falls back to the `default` profile: ddl-auto: update instead of
-# validate, SQL logging on, and Swagger exposed. Because the datasource env vars
+# silently falls back to the `default` profile: SQL logging on and Swagger
+# exposed. Because the datasource env vars
 # bind regardless of profile, that misconfiguration starts cleanly and serves
 # traffic — there is no error to notice. An operator can still override this.
 ENV SPRING_PROFILES_ACTIVE=prod
