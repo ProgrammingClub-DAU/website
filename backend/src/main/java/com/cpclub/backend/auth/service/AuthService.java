@@ -151,9 +151,9 @@ public class AuthService {
      * domain's Workspace actually issued, so it distinguishes a real university
      * account from a personal account that merely carries a similar address.</p>
      *
-     * <p>{@code hd} is absent for consumer accounts rather than wrong, so its
-     * absence is treated as a failure only once the address has already claimed
-     * the domain -- which is exactly the case worth refusing.</p>
+     * <p>{@code hd} is absent, not wrong, for accounts no Workspace issued. A token
+     * without it is still accepted when the address is verified and on the domain;
+     * a token naming a different domain is refused.</p>
      *
      * @return the verified, lower-cased address
      */

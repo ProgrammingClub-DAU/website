@@ -19,10 +19,10 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Mirrors the public Codeforces problemset -- names, ratings, tags and solve counts --
@@ -73,8 +73,9 @@ public class CodeforcesProblemsetSyncService {
                 }
             }
 
-            // Last one wins if Codeforces ever lists a key twice.
-            Map<String, CfProblem> byKey = new LinkedHashMap<>();
+            // Last one wins if Codeforces ever lists a key twice. Sorted, so rows are
+            // locked in the order the submission sync locks them.
+            Map<String, CfProblem> byKey = new TreeMap<>();
             for (CfProblem dto : problems) {
                 String key = problemKey(dto);
                 if (key != null && dto.getName() != null) {

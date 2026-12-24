@@ -18,9 +18,9 @@ public class AppConfig {
      * Provides the HTTP client used for Codeforces API calls.
      *
      * <p>Timeouts are mandatory here, not tuning. A bare {@code new RestTemplate()}
-     * waits forever, and the only caller is a {@code @Scheduled} job running on
-     * Spring's single-threaded scheduler â€” so one half-open connection to
-     * Codeforces would block that thread permanently and the sync would never run
+     * waits forever, and its callers include the scheduled jobs, which share a
+     * pool of three threads â€” so one half-open connection to
+     * Codeforces would block a thread permanently and that sync would never run
      * again until the process restarted.
      *
      * @return reusable synchronous REST client bean

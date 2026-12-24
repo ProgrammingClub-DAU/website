@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BinaryOperator;
 
 @Service
@@ -61,7 +62,7 @@ public class CodeforcesSubmissionSyncService {
         Set<Integer> unratedContestIds = new HashSet<>();
         boolean continuePaging = true;
         
-        while (continuePaging && from < 50000) { // Limit to 50 pages just in case
+        while (continuePaging && from < 50000) { // A backstop: 100 pages of 500 on a first sync
             List<CfSubmission> submissions = codeforcesApiClient.userStatus(user.getCodeforcesHandle(), from, count);
             if (submissions == null || submissions.isEmpty()) {
                 break;
@@ -199,7 +200,10 @@ public class CodeforcesSubmissionSyncService {
                 (kept, other) -> other.getCreationTimeSeconds() > kept.getCreationTimeSeconds() ? other : kept);
         if (earliestAccepted.isEmpty() && latestFailed.isEmpty()) return true;
 
-        Map<String, CfSubmission> problemsOnPage = new LinkedHashMap<>(earliestAccepted);
+        // Sorted: an upsert locks a stored problem's row even when it changes nothing,
+        // so two syncs sharing problems must take those locks in the same order or
+        // they can deadlock.
+        Map<String, CfSubmission> problemsOnPage = new TreeMap<>(earliestAccepted);
         latestFailed.forEach(problemsOnPage::putIfAbsent);
 
         return handleGuard.writeIfCurrent(user, Platform.CODEFORCES, () -> {
