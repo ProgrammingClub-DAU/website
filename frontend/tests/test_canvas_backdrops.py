@@ -44,7 +44,7 @@ def test_webgl_context_budget_per_page():
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": 1440, "height": 900})
-        for route, expected in (("/", 2), ("/login", 1), ("/register", 1),
+        for route, expected in (("/", 2), ("/login", 1),
                                 ("/about", 0), ("/gallery", 0), ("/hall-of-fame", 0)):
             pg.goto(f"http://localhost:3000{route}", wait_until="networkidle")
             pg.wait_for_timeout(900)

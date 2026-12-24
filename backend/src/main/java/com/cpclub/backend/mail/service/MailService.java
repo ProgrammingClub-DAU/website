@@ -6,7 +6,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -15,7 +14,7 @@ import java.util.Map;
 /**
  * Outbound email service.
  *
- * <p>Dispatched asynchronously on a background worker thread. When mail is disabled
+ * <p>Sends on the caller's thread and returns when the server has answered. When mail is disabled
  * ({@code cpclub.mail.enabled = false}), it logs the subject only -- never the body,
  * which can hold single-use verification tokens or other secrets. Delivery failures
  * are caught and logged, never bubbling back to user requests.</p>
@@ -41,7 +40,6 @@ public class MailService {
         return enabled;
     }
 
-    @Async
     public void send(String to, String subject, String text, String html) {
         send(to, subject, text, html, Map.of());
     }

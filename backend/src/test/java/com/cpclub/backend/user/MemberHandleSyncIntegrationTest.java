@@ -8,23 +8,35 @@ import com.cpclub.backend.codeforces.dto.CfSubmission;
 import com.cpclub.backend.codeforces.service.CodeforcesSyncService;
 import com.cpclub.backend.leetcode.service.LeetCodeSyncService;
 import com.cpclub.backend.score.service.MemberScoreService;
+import com.cpclub.backend.common.model.Platform;
 import com.cpclub.backend.support.PostgresIntegrationTest;
 import com.cpclub.backend.user.dto.UserProfileUpdateRequest;
 import com.cpclub.backend.user.entity.User;
 import com.cpclub.backend.user.repository.UserRepository;
+import com.cpclub.backend.user.service.HandleGuard;
 import com.cpclub.backend.user.service.MemberStatsSyncService;
 import com.cpclub.backend.user.service.UserService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,10 +66,12 @@ class MemberHandleSyncIntegrationTest extends PostgresIntegrationTest {
     @MockitoBean private MemberScoreService scores;
 
     @Autowired private UserService userService;
+    @Autowired private HandleGuard handleGuard;
     @Autowired private MemberStatsSyncService queue;
     @Autowired private UserRepository userRepository;
     @Autowired private TransactionTemplate transaction;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
 
     private Long memberId;
 
@@ -134,6 +148,58 @@ class MemberHandleSyncIntegrationTest extends PostgresIntegrationTest {
         assertEquals(List.of("992002/A"), solvedProblems());
     }
 
+    @ParameterizedTest
+    @EnumSource(names = {"CODEFORCES", "LEETCODE"})
+    @DisplayName("A handle change waits for a sync that is storing the old account's data, then deletes it")
+    void handleChangeWaitsForTheSyncsWrites(Platform platform) throws Exception {
+        jdbc.update("UPDATE users SET codeforces_handle = ?, leetcode_handle = ? WHERE id = ?", OLD, OLD, memberId);
+        User loaded = userRepository.findById(memberId).orElseThrow();
+        AtomicReference<CompletableFuture<Void>> change = new AtomicReference<>();
+
+        boolean written = handleGuard.writeIfCurrent(loaded, platform, () -> {
+            // The guard has checked the handle and nothing is stored yet. Without the
+            // row lock the change would commit here, and the row below would stay.
+            change.set(CompletableFuture.runAsync(() -> {
+                if (platform == Platform.CODEFORCES) linkThroughProfile(NEW, OLD);
+                else linkThroughProfile(OLD, NEW);
+            }));
+            awaitWaitingForTheMembersRow(change.get());
+            jdbc.update("""
+                    INSERT INTO contest_participations (user_id, platform, external_contest_id, contest_name, started_at, rated)
+                    VALUES (?, ?, 'old-account', 'Old account''s contest', now(), true)
+                    """, memberId, platform.name());
+        });
+        change.get().get(20, TimeUnit.SECONDS);
+
+        assertTrue(written);
+        assertEquals(NEW, jdbc.queryForObject("SELECT " + platform.name().toLowerCase() + "_handle FROM users WHERE id = ?",
+                String.class, memberId));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM contest_participations WHERE user_id = ?", Integer.class, memberId));
+    }
+
+    /**
+     * Asked on a connection of its own: PostgreSQL shows a transaction the same
+     * pg_stat_activity throughout, so the guard's would never see the change arrive.
+     */
+    private void awaitWaitingForTheMembersRow(CompletableFuture<Void> change) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        try (Connection other = dataSource.getConnection(); Statement sql = other.createStatement()) {
+            while (System.nanoTime() < deadline && !change.isDone()) {
+                try (ResultSet waiting = sql.executeQuery("""
+                        SELECT 1 FROM pg_stat_activity
+                        WHERE wait_event_type = 'Lock' AND query ILIKE '%users%'
+                        """)) {
+                    if (waiting.next()) return;
+                }
+                Thread.sleep(20);
+            }
+        } catch (SQLException | InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+        throw new AssertionError("the handle change did not wait for the sync's writes");
+    }
+
     @Test
     @DisplayName("The database refuses a handle that differs from a taken one only in case")
     void handlesAreUniqueIgnoringCase() {
@@ -156,8 +222,12 @@ class MemberHandleSyncIntegrationTest extends PostgresIntegrationTest {
     }
 
     private void linkThroughProfile(String handle) {
+        linkThroughProfile(handle, null);
+    }
+
+    private void linkThroughProfile(String codeforces, String leetcode) {
         userService.updateProfile(memberId, new UserProfileUpdateRequest(
-                "Handle Sync", null, handle, null, null, null, null, null, null, null, null, null));
+                "Handle Sync", null, codeforces, leetcode, null, null, null, null, null, null, null, null));
     }
 
     /** The new account's solves have been read to the end. */

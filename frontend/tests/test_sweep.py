@@ -1,7 +1,7 @@
 from playwright.sync_api import sync_playwright
 
 ROUTES = ["/", "/about", "/events", "/hall-of-fame", "/gallery", "/blog",
-          "/members", "/leaderboard", "/login", "/register"]
+          "/members", "/leaderboard", "/login"]
 WIDTHS = [390, 1440, 1920, 2560]
 
 def test_no_errors_or_overflow_in_either_theme():

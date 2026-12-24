@@ -1,7 +1,5 @@
 package com.cpclub.backend.compete.service;
 
-import com.cpclub.backend.codeforces.client.CodeforcesApiClient;
-import com.cpclub.backend.codeforces.dto.CfSubmission;
 import com.cpclub.backend.codeforces.repository.CfProblemRepository;
 import com.cpclub.backend.compete.dto.MatchCreationDto;
 import com.cpclub.backend.compete.dto.MatchResponseDto;
@@ -27,8 +25,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CompeteMatchService {
 
-    private static final int POLL_COOLDOWN_SECONDS = 20;
-
     /** Returns the effective match duration in minutes, honoring timeoutMinutes when set. */
     private int effectiveLimit(Match match) {
         if (match.getTimeoutMinutes() != null && match.getTimeoutMinutes() > 0) {
@@ -39,7 +35,6 @@ public class CompeteMatchService {
 
     private final MatchRepository matchRepository;
     private final CfProblemRepository cfProblemRepository;
-    private final CodeforcesApiClient codeforcesApiClient;
 
     private String generateMatchId() {
         String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -47,22 +42,6 @@ public class CompeteMatchService {
         Random rnd = new Random();
         for (int i = 0; i < 6; i++) sb.append(chars.charAt(rnd.nextInt(chars.length())));
         return sb.toString();
-    }
-
-    private Set<String> fetchSolvedProblemKeys(List<String> handles) {
-        Set<String> solvedSet = new HashSet<>();
-        for (String handle : handles) {
-            try {
-                List<CfSubmission> submissions = codeforcesApiClient.userStatus(handle, 1, 10000);
-                for (CfSubmission sub : submissions) {
-                    if ("OK".equals(sub.getVerdict()) && sub.getProblem() != null && sub.getProblem().getContestId() != null)
-                        solvedSet.add(sub.getProblem().getContestId() + "-" + sub.getProblem().getIndex());
-                }
-            } catch (Exception e) {
-                log.warn("Failed to fetch submissions for handle {} during problem generation", handle, e);
-            }
-        }
-        return solvedSet;
     }
 
     @Transactional
@@ -156,132 +135,10 @@ public class CompeteMatchService {
         return mapToDto(match);
     }
 
-    @Transactional
-    public void pollMatch(String matchId) {
-        Match match = matchRepository.findById(matchId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found"));
-
-        // Bug #5 fix: null guard solveLogs BEFORE any use
-        if (match.getSolveLogs() == null) match.setSolveLogs(new ArrayList<>());
-
-        // Bug #11 fix: all time comparisons in UTC
-        LocalDateTime nowUtc = LocalDateTime.now(ZoneOffset.UTC);
-
-        if (nowUtc.isAfter(match.getStartTime().plusMinutes(effectiveLimit(match)))) return;
-
-        // Bug #9 fix: 20-second Codeforces rate-limit cooldown (ref: poll-submissions.ts)
-        if (match.getLastPolledAt() != null && match.getLastPolledAt().plusSeconds(POLL_COOLDOWN_SECONDS).isAfter(nowUtc)) {
-            return;
-        }
-
-        List<String> handles = match.getTeams().stream()
-                .flatMap(t -> t.getMembers().stream()).map(Member::getHandle).toList();
-
-        Map<String, Problem> activeLookup = new HashMap<>();
-        for (Problem p : match.getProblems()) {
-            if (Boolean.TRUE.equals(p.getActive()))
-                activeLookup.put(p.getId().getContestId() + "-" + p.getId().getIndex(), p);
-        }
-
-        boolean changed = false;
-
-        for (String handle : handles) {
-            try {
-                List<CfSubmission> submissions = codeforcesApiClient.userStatus(handle, 1, 20);
-                for (CfSubmission sub : submissions) {
-                    if (!"OK".equals(sub.getVerdict())) continue;
-                    if (sub.getProblem() == null || sub.getProblem().getContestId() == null) continue;
-
-                    // Bug #11 fix: explicit UTC conversion of Codeforces epoch timestamp
-                    LocalDateTime subTime = LocalDateTime.ofInstant(Instant.ofEpochSecond(sub.getCreationTimeSeconds()), ZoneOffset.UTC);
-                    if (subTime.isBefore(match.getStartTime())) continue;
-
-                    String key = sub.getProblem().getContestId() + "-" + sub.getProblem().getIndex();
-                    Problem matched = activeLookup.get(key);
-                    if (matched == null) continue;
-
-                    Team team = match.getTeams().stream()
-                        .filter(t -> t.getMembers().stream().anyMatch(m -> m.getHandle().equals(handle)))
-                        .findFirst().orElse(null);
-                    if (team == null) continue;
-
-                    boolean alreadySolved = match.getSolveLogs().stream()
-                        .anyMatch(l -> l.getContestId().equals(matched.getId().getContestId()) &&
-                                       l.getIndex().equals(matched.getId().getIndex()));
-                    if (alreadySolved) continue;
-
-                    try {
-                        SolveLog sl = new SolveLog();
-                        sl.setHandle(handle);
-                        sl.setTeam(team.getColor()); // Bug #8 fix: store COLOR not name
-                        sl.setTimestamp(subTime);
-                        sl.setContestId(matched.getId().getContestId());
-                        sl.setIndex(matched.getId().getIndex());
-                        sl.setMatch(match);
-                        sl.setProblem(matched);
-                        match.getSolveLogs().add(sl);
-                        changed = true;
-
-                        if (match.getMode() == MatchMode.replace) {
-                            matched.setActive(false);
-                            activeLookup.remove(key);
-
-                            int increment = match.getReplaceIncrement() != null ? match.getReplaceIncrement() : 100;
-                            int newTarget = Math.min(3500, (matched.getRating() != null ? matched.getRating() : 0) + increment);
-
-                            Set<String> solvedKeys = fetchSolvedProblemKeys(handles);
-                            List<com.cpclub.backend.codeforces.entity.CfProblem> pool =
-                                cfProblemRepository.findRandomProblemsByRatingRange(newTarget, newTarget, 20);
-                            Set<String> existingKeys = match.getProblems().stream()
-                                .map(p -> p.getId().getContestId() + "-" + p.getId().getIndex())
-                                .collect(Collectors.toSet());
-
-                            com.cpclub.backend.codeforces.entity.CfProblem replacement = pool.stream()
-                                .filter(p -> p.getContestId() != null &&
-                                             !existingKeys.contains(p.getContestId() + "-" + p.getProblemIndex()) &&
-                                             !solvedKeys.contains(p.getContestId() + "-" + p.getProblemIndex()))
-                                .findFirst()
-                                .orElseGet(() -> pool.stream()
-                                    .filter(p -> p.getContestId() != null && !existingKeys.contains(p.getContestId() + "-" + p.getProblemIndex()))
-                                    .findFirst().orElse(null));
-
-                            if (replacement != null) {
-                                Problem newP = new Problem();
-                                newP.setId(new ProblemId(replacement.getContestId(), replacement.getProblemIndex(), matchId));
-                                newP.setMatch(match);
-                                newP.setName(replacement.getName());
-                                newP.setRating(replacement.getRating());
-                                newP.setPosition(matched.getPosition());
-                                newP.setActive(true);
-                                match.getProblems().add(newP);
-                                activeLookup.put(replacement.getContestId() + "-" + replacement.getProblemIndex(), newP);
-                            } else {
-                                // Bug #12 fix: no replacement found — reactivate so grid doesn't shrink
-                                log.warn("No replacement found for position {}, reactivating original", matched.getPosition());
-                                matched.setActive(true);
-                                activeLookup.put(key, matched);
-                                match.getSolveLogs().remove(sl);
-                            }
-                        }
-                    } catch (DataIntegrityViolationException e) {
-                        // Bug #4 fix: unique DB constraint caught — another concurrent request handled this
-                        log.debug("Duplicate solve detected for {}/{} — skipping", matched.getId().getContestId(), matched.getId().getIndex());
-                    }
-                }
-            } catch (Exception e) {
-                log.error("Failed to poll handle {}", handle, e);
-            }
-        }
-
-        match.setLastPolledAt(nowUtc); // always update cooldown timestamp
-        matchRepository.save(match);
-    }
-
-
     /**
      * Accepts a solve report from the frontend.
      * The browser polls Codeforces directly and reports detected solves here.
-     * This eliminates backend Codeforces API calls during live gameplay.
+     * The server makes no Codeforces calls for a match.
      */
     @Transactional
     public MatchResponseDto reportSolve(String matchId, SolveReportDto dto) {
