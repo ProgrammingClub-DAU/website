@@ -7,6 +7,12 @@ Sign-in is limited to `@dau.ac.in` Google accounts.
 
 **Live site:** [programmingclubdau.vercel.app](https://programmingclubdau.vercel.app)
 
+[![A sample member gets ten practice problems, solves the one that beat them, and moves up the weekly board](docs/demo/demo.gif)](https://youtu.be/M8xdEQbVYe4)
+
+**Watch:** [the 68-second demo](https://youtu.be/M8xdEQbVYe4) · [the full video, 2 min 27 s](https://youtu.be/ALZrdku2nbU)
+
+Sample members, with a local copy standing in for Codeforces.
+
 [![Backend CI](https://github.com/ProgrammingClub-DAU/website/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/ProgrammingClub-DAU/website/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/ProgrammingClub-DAU/website/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/ProgrammingClub-DAU/website/actions/workflows/frontend-ci.yml)
 
