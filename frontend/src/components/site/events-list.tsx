@@ -1,136 +1,63 @@
-/**
- * The club's events, on the timeline the site already uses for its history.
- *
- * Two runs of it: what is coming, and what has happened. Upcoming reads
- * soonest-first because the next thing matters most; past reads most-recent
- * first, which is how the club's record is usually looked back through. Both
- * orders come from the server.
- *
- * Everything on a card is the event's own. The timeline that stood here before
- * was fed from a hand-written file, so it could show a participant count for an
- * event nobody had attended; here the count appears only once an admin has
- * published it, and the badge only when the event has been given a type.
- */
-
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 
-import {
-  Timeline,
-  TimelineCard,
-  TimelineEntry,
-  TimelineGroup,
-  TimelineRoot,
-} from "@/components/site/timeline";
+import { formatEventDate, istDate } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, type Event } from "@/types/api";
 
-function monthYear(iso: string): string {
-  return new Date(iso)
-    .toLocaleDateString("en-IN", { month: "long", year: "numeric" })
-    .toUpperCase();
+/** The club's year runs July to June: "2026–27". */
+function academicYear(eventDate: string): string {
+  const date = istDate(eventDate);
+  const start = date.getUTCMonth() >= 6 ? date.getUTCFullYear() : date.getUTCFullYear() - 1;
+  return `${start}–${String(start + 1).slice(2)}`;
 }
 
-function dayAndTime(iso: string): string {
-  const date = new Date(iso);
-  return `${date.toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-  })} · ${date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
-}
-
-export function EventsList({ upcoming, completed }: { upcoming: Event[]; completed: Event[] }) {
-  if (upcoming.length === 0 && completed.length === 0) {
-    return (
-      <div className="rounded-panel border border-dashed border-border py-14 text-center">
-        <p className="text-sm text-fg-muted">No events yet.</p>
-        <p className="mt-1 text-xs text-fg-subtle">
-          Rounds and workshops appear here once the committee schedules them.
-        </p>
-      </div>
-    );
+/** Everything already held, newest first, under the club year it belongs to. */
+export function PastEvents({ events }: { events: Event[] }) {
+  const years: { year: string; events: Event[] }[] = [];
+  for (const event of events) {
+    const year = academicYear(event.eventDate);
+    const last = years[years.length - 1];
+    if (last?.year === year) last.events.push(event);
+    else years.push({ year, events: [event] });
   }
 
   return (
-    <div className="space-y-16">
-      {upcoming.length > 0 && (
-        <EventRun heading="Upcoming" rootLabel="What is next" events={upcoming} />
-      )}
-
-      {completed.length > 0 && (
-        <EventRun heading="Past events" rootLabel="Club timeline" events={completed} />
-      )}
+    <div className="space-y-12">
+      {years.map(({ year, events: held }) => (
+        <section key={year} aria-label={year} className="grid gap-x-10 gap-y-3 lg:grid-cols-[9rem_1fr]">
+          <h3 className="pt-3.5 font-heading text-xl font-bold tabular-nums">{year}</h3>
+          <ul className="relative pl-7">
+            {/* The club's timeline. The line fills as the reader moves down it. */}
+            <span aria-hidden className="absolute top-6 bottom-9 left-[5px] w-0.5 bg-surface-3 [mask-image:linear-gradient(#000_calc(100%-2.5rem),transparent)]" />
+            <span aria-hidden className="rail-draw absolute top-6 bottom-18 left-[5px] w-0.5 bg-primary" />
+            {held.map((event) => (
+              <li key={event.id} className="group/event relative">
+                <span
+                  aria-hidden
+                  className="absolute top-[1.35rem] -left-7 size-3 rounded-full border-2 border-primary bg-background transition-colors group-hover/event:bg-action group-hover/event:border-action"
+                />
+                <Link
+                  href={`/events/${event.id}`}
+                  className="group -mx-3 grid gap-x-6 gap-y-1 rounded-control px-3 py-4 transition-colors hover:bg-surface-2 sm:grid-cols-[7rem_1fr_auto]"
+                >
+                  <time dateTime={event.eventDate} className="text-sm text-fg-muted sm:pt-0.5">
+                    {formatEventDate(event.eventDate, { day: "numeric", month: "short" })}
+                  </time>
+                  <span className="min-w-0">
+                    <span className="block text-base font-semibold text-pretty">{event.title}</span>
+                    {event.description && (
+                      <span className="mt-0.5 line-clamp-2 max-w-[70ch] text-sm text-fg-muted">{event.description}</span>
+                    )}
+                  </span>
+                  <span className="text-sm text-fg-muted sm:pt-0.5 sm:text-right">
+                    {event.eventType && <span className="mr-3 sm:mr-0 sm:block">{EVENT_TYPE_LABELS[event.eventType]}</span>}
+                    <span className="sm:block">{event.location}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
-  );
-}
-
-function EventRun({
-  heading,
-  rootLabel,
-  events,
-}: {
-  heading: string;
-  rootLabel: string;
-  events: Event[];
-}) {
-  return (
-    <section>
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-heading text-[clamp(1.5rem,3.2vw,2rem)] font-medium tracking-[-0.02em]">
-          {heading}
-        </h2>
-        <span className="font-mono text-label tracking-caps text-fg-subtle uppercase">
-          {String(events.length).padStart(2, "0")} shown
-        </span>
-      </div>
-
-      <TimelineGroup className="mt-8">
-        <TimelineRoot label={rootLabel} />
-
-        <Timeline>
-          {events.map((event, i) => (
-            <TimelineEntry key={event.id} isLast={i === events.length - 1}>
-              <TimelineCard>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-label tracking-caps text-fg-subtle uppercase transition-colors [@media(hover:hover)]:group-hover/entry:text-primary group-[.tl-active]/entry:text-primary">
-                    {monthYear(event.eventDate)}
-                  </span>
-                  {/* Only when the event has actually been given a type. */}
-                  {event.eventType && (
-                    <span className="ml-auto rounded-full border border-border px-2.5 py-1 font-mono text-micro tracking-caps-wide whitespace-nowrap text-fg-muted uppercase">
-                      {EVENT_TYPE_LABELS[event.eventType]}
-                    </span>
-                  )}
-                </div>
-
-                <h3 className="text-lg font-semibold tracking-tight text-pretty">
-                  {/* Stretched over the card, so the whole entry is the link. */}
-                  <Link href={`/events/${event.id}`} className="after:absolute after:inset-0">
-                    {event.title}
-                  </Link>
-                </h3>
-
-                {event.description && (
-                  <p className="line-clamp-3 text-body leading-[1.5] text-fg-muted text-pretty">
-                    {event.description}
-                  </p>
-                )}
-
-                <div className="flex items-center justify-between gap-3 border-t border-hairline pt-3.5">
-                  <span className="font-mono text-label tracking-caps text-fg-subtle uppercase">
-                    {dayAndTime(event.eventDate)} · {event.location}
-                  </span>
-
-                  {/* No turnout marker here. The listing DTO does not carry the
-                      figure, and a badge saying a number exists without saying
-                      what it is tells a visitor nothing. It is on the event. */}
-                  <ArrowUpRight className="size-4 text-fg-subtle transition-colors [@media(hover:hover)]:group-hover/entry:text-primary" />
-                </div>
-              </TimelineCard>
-            </TimelineEntry>
-          ))}
-        </Timeline>
-
-      </TimelineGroup>
-    </section>
   );
 }

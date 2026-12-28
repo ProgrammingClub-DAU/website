@@ -7,9 +7,9 @@
  * Unrated/Participant for the rest.
  */
 export const LC_RANKS = [
-  { key: "unrated", name: "Unrated", short: "Unrated", min: 0, color: "var(--lc-unrated, #6b7a99)" },
-  { key: "knight", name: "Knight", short: "Knight", min: 1850, color: "var(--lc-knight, #7c9eff)" },
-  { key: "guardian", name: "Guardian", short: "Guardian", min: 2100, color: "var(--lc-guardian, #c084fc)" },
+  { key: "unrated", name: "Unrated", short: "Unrated", min: 0, color: "var(--lc-unrated)" },
+  { key: "knight", name: "Knight", short: "Knight", min: 1850, color: "var(--lc-knight)" },
+  { key: "guardian", name: "Guardian", short: "Guardian", min: 2100, color: "var(--lc-guardian)" },
 ] as const;
 
 export type LcRankKey = (typeof LC_RANKS)[number]["key"];

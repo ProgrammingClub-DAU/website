@@ -460,14 +460,14 @@ export default function EventAttendeesPage() {
   if (!isAuthenticated || user?.role !== "ROLE_ADMIN") {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-center">
-        <ShieldAlert className="size-10 text-red-500" />
+        <ShieldAlert className="size-10 text-bad" />
         <h2 className="text-lg font-bold">Admin Access Required</h2>
         <p className="text-xs text-fg-muted max-w-sm">
           You need administrative access to manage event attendees.
         </p>
         <Link
           href="/admin"
-          className="mt-2 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow"
+          className="mt-2 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
         >
           Go to Admin
         </Link>
@@ -479,7 +479,7 @@ export default function EventAttendeesPage() {
     {
       key: "userId",
       header: "ID",
-      className: "font-mono text-xs text-fg-muted",
+      className: "tabular-nums text-xs text-fg-muted",
       render: (a) => `#${a.userId}`,
     },
     {
@@ -498,7 +498,7 @@ export default function EventAttendeesPage() {
             <Link href={`/profile/${a.userId}`} className="font-semibold text-foreground hover:underline">
               {a.name}
             </Link>
-            <div className="font-mono text-micro text-fg-muted">{a.email}</div>
+            <div className="tabular-nums text-xs text-fg-muted">{a.email}</div>
           </div>
         </div>
       ),
@@ -510,18 +510,18 @@ export default function EventAttendeesPage() {
       render: (a) => {
         if (!a.phoneNumber && !a.hasPhone) {
           return (
-            <span className="inline-flex items-center gap-1 text-amber-400 font-mono text-micro" title="Phone missing">
+            <span className="inline-flex items-center gap-1 text-warn tabular-nums text-xs" title="Phone missing">
               <AlertTriangle className="size-3" /> No Phone
             </span>
           );
         }
-        return <span className="font-mono">{a.phoneNumber}</span>;
+        return <span className="tabular-nums">{a.phoneNumber}</span>;
       },
     },
     {
       key: "clubRole",
       header: "Role",
-      render: (a) => <ClubRoleBadge clubRole={a.clubRole} showIcon={false} />,
+      render: (a) => <ClubRoleBadge clubRole={a.clubRole} />,
     },
     {
       key: "cf",
@@ -561,7 +561,7 @@ export default function EventAttendeesPage() {
         <button
           onClick={() => handleRemoveAttendee(a.userId, a.name)}
           title="Remove from event"
-          className="rounded-control p-1 text-fg-muted hover:text-red-400 transition-colors"
+          className="rounded-control p-1 text-fg-muted hover:text-bad transition-colors"
         >
           <Trash2 className="size-4" />
         </button>
@@ -591,7 +591,7 @@ export default function EventAttendeesPage() {
       render: (r) =>
         r.alreadyAttending ? (
           <span title="Already marked attended" className="inline-flex items-center justify-center">
-            <CheckCircle2 className="size-4 text-emerald-400 mx-auto" />
+            <CheckCircle2 className="size-4 text-ok mx-auto" />
           </span>
         ) : (
           <button
@@ -615,19 +615,19 @@ export default function EventAttendeesPage() {
           <Link href={`/profile/${r.userId}`} className="font-semibold text-foreground hover:underline">
             {r.name}
           </Link>
-          <div className="font-mono text-micro text-fg-muted">{r.email}</div>
+          <div className="tabular-nums text-xs text-fg-muted">{r.email}</div>
         </div>
       ),
     },
     {
       key: "phoneNumber",
       header: "Phone",
-      className: "text-xs font-mono",
+      className: "text-xs tabular-nums",
       render: (r) =>
         r.phoneNumber ? (
           <span>{r.phoneNumber}</span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-amber-400 font-mono text-micro">
+          <span className="inline-flex items-center gap-1 text-warn tabular-nums text-xs">
             <AlertTriangle className="size-3" /> No Phone
           </span>
         ),
@@ -635,12 +635,12 @@ export default function EventAttendeesPage() {
     {
       key: "clubRole",
       header: "Role",
-      render: (r) => <ClubRoleBadge clubRole={r.clubRole} showIcon={false} />,
+      render: (r) => <ClubRoleBadge clubRole={r.clubRole} />,
     },
     {
       key: "registeredAt",
       header: "RSVP Date",
-      className: "text-xs text-fg-muted font-mono",
+      className: "text-xs text-fg-muted tabular-nums",
       render: (r) =>
         r.registeredAt
           ? serverDate(r.registeredAt).toLocaleDateString("en-IN", {
@@ -656,11 +656,11 @@ export default function EventAttendeesPage() {
       header: "Status",
       render: (r) =>
         r.alreadyAttending ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-nano font-medium text-emerald-400">
+          <span className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-xs font-medium text-ok">
             <CheckCircle2 className="size-3" /> Attended
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-nano font-medium text-amber-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-warn/30 bg-warn/10 px-2 py-0.5 text-xs font-medium text-warn">
             Pending Check-in
           </span>
         ),
@@ -671,13 +671,13 @@ export default function EventAttendeesPage() {
       className: "text-right",
       render: (r) =>
         r.alreadyAttending ? (
-          <span className="text-micro font-mono text-fg-subtle">Done</span>
+          <span className="text-xs tabular-nums text-fg-subtle">Done</span>
         ) : (
           <button
             type="button"
             onClick={() => handleMarkSingleAttended(r.userId, r.name)}
             disabled={isMarkingRsvp}
-            className="inline-flex items-center gap-1 rounded-control bg-primary/20 border border-primary/30 px-2.5 py-1 text-nano font-bold text-primary hover:bg-primary/30 transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-control bg-primary/20 border border-primary/30 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/30 transition-colors disabled:opacity-50"
           >
             <UserCheck className="size-3" />
             Check In
@@ -704,7 +704,7 @@ export default function EventAttendeesPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold tracking-tight text-foreground">{event.title}</h1>
-                <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-nano font-semibold uppercase text-primary">
+                <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                   {event.status}
                 </span>
               </div>
@@ -733,7 +733,7 @@ export default function EventAttendeesPage() {
               <button
                 onClick={handleExportExcel}
                 disabled={isExporting || attendees.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-control bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-control bg-ok px-3.5 py-1.5 text-xs font-semibold text-on-solid hover:bg-ok disabled:opacity-50 transition-colors"
               >
                 {isExporting ? <Loader2 className="size-3.5 animate-spin" /> : <FileSpreadsheet className="size-3.5" />}
                 Export to Excel
@@ -742,7 +742,7 @@ export default function EventAttendeesPage() {
                 onClick={handleExportToSheets}
                 disabled={isExportingSheet || attendees.length === 0}
                 title="Creates a new spreadsheet in your own Google Drive"
-                className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface-2 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-sm hover:border-primary hover:text-primary disabled:opacity-50 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-control border border-border bg-surface-2 px-3.5 py-1.5 text-xs font-semibold text-foreground hover:border-primary hover:text-primary disabled:opacity-50 transition-colors"
               >
                 {isExportingSheet ? <Loader2 className="size-3.5 animate-spin" /> : <Table2 className="size-3.5" />}
                 Google Sheets
@@ -756,8 +756,8 @@ export default function EventAttendeesPage() {
         <div
           className={`flex items-start justify-between gap-3 rounded-panel border p-3 text-xs ${
             statusMessage.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-              : "border-red-500/30 bg-red-500/10 text-red-400"
+              ? "border-ok/30 bg-ok/10 text-ok"
+              : "border-bad/30 bg-bad/10 text-bad"
           }`}
         >
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -789,7 +789,7 @@ export default function EventAttendeesPage() {
                 <UserPlus className="size-4 text-primary" />
                 Record Student Attendance
               </h2>
-              <p className="mt-0.5 text-micro text-fg-muted">
+              <p className="mt-0.5 text-xs text-fg-muted">
                 Search by student ID, email or name, check it is the right member, then mark present.
               </p>
             </div>
@@ -806,21 +806,21 @@ export default function EventAttendeesPage() {
               <button
                 type="submit"
                 disabled={searching}
-                className="inline-flex items-center gap-1 rounded-control bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-control bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
                 {searching ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
                 Search
               </button>
             </form>
 
-            <p className="text-micro text-fg-subtle">
+            <p className="text-xs text-fg-subtle">
               The student ID is the part before @ in a DAU address -- 202401226 for
               202401226@dau.ac.in.
             </p>
 
             {searchResults.length > 0 && (
               <div className="space-y-1.5">
-                <p className="text-micro text-fg-muted">
+                <p className="text-xs text-fg-muted">
                   {searchResults.length} members match. Pick the right one:
                 </p>
                 {searchResults.map((match) => (
@@ -837,18 +837,18 @@ export default function EventAttendeesPage() {
                       <span className="block truncate text-xs font-semibold text-foreground">
                         {match.name}
                       </span>
-                      <span className="block truncate font-mono text-micro text-fg-muted">
+                      <span className="block truncate tabular-nums text-xs text-fg-muted">
                         {match.email}
                       </span>
                     </span>
-                    <ClubRoleBadge clubRole={match.clubRole} showIcon={false} />
+                    <ClubRoleBadge clubRole={match.clubRole} />
                   </button>
                 ))}
               </div>
             )}
 
             {searchError && (
-              <div className="flex items-center gap-2 rounded-panel border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-400">
+              <div className="flex items-center gap-2 rounded-panel border border-bad/30 bg-bad/10 p-2.5 text-xs text-bad">
                 <AlertTriangle className="size-4 shrink-0" />
                 <span>{searchError}</span>
               </div>
@@ -874,11 +874,11 @@ export default function EventAttendeesPage() {
 
                   <div className="min-w-0 flex-1">
                     <h3 className="font-bold text-foreground truncate">{searchedUser.name}</h3>
-                    <p className="font-mono text-micro text-fg-muted truncate">{searchedUser.email}</p>
+                    <p className="tabular-nums text-xs text-fg-muted truncate">{searchedUser.email}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      <ClubRoleBadge clubRole={searchedUser.clubRole} showIcon={false} />
+                      <ClubRoleBadge clubRole={searchedUser.clubRole} />
                       {searchedUser.batchYear && (
-                        <span className="rounded-full border border-border bg-background px-2 py-0.5 text-nano text-fg-muted">
+                        <span className="rounded-full border border-border bg-background px-2 py-0.5 text-xs text-fg-muted">
                           Batch {searchedUser.batchYear}
                         </span>
                       )}
@@ -889,12 +889,12 @@ export default function EventAttendeesPage() {
                 {/* Phone warning or number */}
                 <div>
                   {searchedUser.phoneNumber ? (
-                    <div className="flex items-center gap-1.5 text-xs text-foreground font-mono">
+                    <div className="flex items-center gap-1.5 text-xs text-foreground tabular-nums">
                       <Phone className="size-3 text-fg-muted" />
                       <span>{searchedUser.phoneNumber}</span>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-micro text-amber-400">
+                    <div className="flex items-center gap-1.5 rounded border border-warn/30 bg-warn/10 px-2 py-1 text-xs text-warn">
                       <AlertTriangle className="size-3 shrink-0" />
                       <span>No phone number — ask member to update profile</span>
                     </div>
@@ -902,7 +902,7 @@ export default function EventAttendeesPage() {
                 </div>
 
                 {/* Handles */}
-                <div className="grid grid-cols-2 gap-2 text-micro">
+                <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded border border-border bg-background p-2">
                     <div className="text-fg-muted">Codeforces</div>
                     <div className="font-semibold truncate">
@@ -928,8 +928,8 @@ export default function EventAttendeesPage() {
                   disabled={isAdding || isAlreadyAdded}
                   className={`w-full inline-flex items-center justify-center gap-2 rounded-control px-4 py-2.5 text-xs font-bold transition-all ${
                     isAlreadyAdded
-                      ? "border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 cursor-not-allowed"
-                      : "bg-primary text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
+                      ? "border border-ok/40 bg-ok/10 text-ok cursor-not-allowed"
+                      : "bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                   }`}
                 >
                   {isAdding ? (
@@ -963,7 +963,7 @@ export default function EventAttendeesPage() {
                 <Trophy className="size-4 text-primary" />
                 Winners
               </h2>
-              <span className="font-mono text-nano text-fg-subtle uppercase">
+              <span className="tabular-nums text-xs text-fg-subtle">
                 {event?.showWinners ? "Published" : "Hidden from the public"}
               </span>
             </div>
@@ -1060,7 +1060,7 @@ export default function EventAttendeesPage() {
                     )}
                     Save winners
                   </button>
-                  <p className="text-nano text-fg-subtle">
+                  <p className="text-xs text-fg-subtle">
                     Saving records the result. Announcing it is the &quot;Winners&quot; switch on
                     the event itself.
                   </p>
@@ -1095,7 +1095,7 @@ export default function EventAttendeesPage() {
               <UserPlus className="size-4" />
               RSVPs ({registrations.length})
               {registrations.filter((r) => !r.alreadyAttending).length > 0 && (
-                <span className="rounded-full bg-primary/20 px-2 py-0.5 font-mono text-nano text-primary">
+                <span className="rounded-full bg-primary/20 px-2 py-0.5 tabular-nums text-xs text-primary">
                   {registrations.filter((r) => !r.alreadyAttending).length} pending
                 </span>
               )}
@@ -1154,56 +1154,56 @@ export default function EventAttendeesPage() {
                             <Link href={`/profile/${a.userId}`} className="font-semibold text-foreground hover:underline line-clamp-1">
                               {a.name}
                             </Link>
-                            <div className="font-mono text-xs text-fg-muted">#{a.userId}</div>
+                            <div className="tabular-nums text-xs text-fg-muted">#{a.userId}</div>
                           </div>
                         </div>
                         <button
                           onClick={() => handleRemoveAttendee(a.userId, a.name)}
                           title="Remove from event"
-                          className="shrink-0 rounded-control p-2 border border-border bg-surface-2 text-fg-muted hover:text-red-400 hover:border-red-500/30 transition-colors"
+                          className="shrink-0 rounded-control p-2 border border-border bg-surface-2 text-fg-muted hover:text-bad hover:border-bad/30 transition-colors"
                         >
                           <Trash2 className="size-4" />
                         </button>
                       </div>
                       
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="rounded border border-border/50 bg-surface-2/50 p-2 space-y-1">
+                        <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
                           <div className="text-fg-subtle">Role</div>
-                          <div><ClubRoleBadge clubRole={a.clubRole} showIcon={false} /></div>
+                          <div><ClubRoleBadge clubRole={a.clubRole} /></div>
                         </div>
-                        <div className="rounded border border-border/50 bg-surface-2/50 p-2 space-y-1">
+                        <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
                           <div className="text-fg-subtle">Phone</div>
                           <div>
                             {(!a.phoneNumber && !a.hasPhone) ? (
-                              <span className="inline-flex items-center gap-1 text-amber-400 font-mono text-micro" title="Phone missing">
+                              <span className="inline-flex items-center gap-1 text-warn tabular-nums text-xs" title="Phone missing">
                                 <AlertTriangle className="size-3" /> No Phone
                               </span>
                             ) : (
-                              <span className="font-mono">{a.phoneNumber}</span>
+                              <span className="tabular-nums">{a.phoneNumber}</span>
                             )}
                           </div>
                         </div>
                       </div>
                       
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <div className="rounded border border-border/50 bg-surface-2/50 p-2 space-y-1">
+                        <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
                           <div className="text-fg-subtle">Codeforces</div>
                           <div className="truncate">
                             {a.codeforcesHandle ? (
                               <span>
-                                @{a.codeforcesHandle} <span className="text-fg-muted text-micro">({a.cfRating ?? "—"})</span>
+                                @{a.codeforcesHandle} <span className="text-fg-muted text-xs">({a.cfRating ?? "—"})</span>
                               </span>
                             ) : (
                               <span className="text-fg-subtle">--</span>
                             )}
                           </div>
                         </div>
-                        <div className="rounded border border-border/50 bg-surface-2/50 p-2 space-y-1">
+                        <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
                           <div className="text-fg-subtle">LeetCode</div>
                           <div className="truncate">
                             {a.leetcodeHandle ? (
                               <span>
-                                @{a.leetcodeHandle} <span className="text-fg-muted text-micro">({a.leetcodeRating ?? "—"})</span>
+                                @{a.leetcodeHandle} <span className="text-fg-muted text-xs">({a.leetcodeRating ?? "—"})</span>
                               </span>
                             ) : (
                               <span className="text-fg-subtle">--</span>
@@ -1237,7 +1237,7 @@ export default function EventAttendeesPage() {
                       type="button"
                       onClick={handleMarkSelectedAsAttended}
                       disabled={isMarkingRsvp || selectedRsvpUserIds.length === 0}
-                      className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary-hover disabled:opacity-50 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50 transition-colors"
                     >
                       {isMarkingRsvp ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -1285,13 +1285,13 @@ export default function EventAttendeesPage() {
                                 )}
                               </button>
                             ) : (
-                              <CheckCircle2 className="size-5 text-emerald-400" />
+                              <CheckCircle2 className="size-5 text-ok" />
                             )}
                             <div>
                               <Link href={`/profile/${r.userId}`} className="font-semibold text-foreground hover:underline line-clamp-1">
                                 {r.name}
                               </Link>
-                              <div className="font-mono text-micro text-fg-muted">{r.email}</div>
+                              <div className="tabular-nums text-xs text-fg-muted">{r.email}</div>
                             </div>
                           </div>
 
@@ -1300,14 +1300,14 @@ export default function EventAttendeesPage() {
                               type="button"
                               onClick={() => handleMarkSingleAttended(r.userId, r.name)}
                               disabled={isMarkingRsvp}
-                              className="rounded-control bg-primary/20 border border-primary/30 px-2 py-1 text-nano font-bold text-primary disabled:opacity-50"
+                              className="rounded-control bg-primary/20 border border-primary/30 px-2 py-1 text-xs font-bold text-primary disabled:opacity-50"
                             >
                               Check In
                             </button>
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between text-micro text-fg-muted pt-2 border-t border-border">
+                        <div className="flex items-center justify-between text-xs text-fg-muted pt-2 border-t border-border">
                           <span>{r.phoneNumber ?? "No Phone"}</span>
                           <span>
                             {r.registeredAt ? serverDate(r.registeredAt).toLocaleDateString() : ""}

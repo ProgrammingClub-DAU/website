@@ -1,387 +1,249 @@
 "use client";
 
-import { useState } from "react";
+import axios from "axios";
 import { useRouter } from "next/navigation";
-import axios from 'axios';
-import apiClient from '@/lib/axios';
-import { TeamsForm, TeamInput } from "./teams-form";
+import { useState, type FormEvent } from "react";
 
-export function MatchCreationForm() {
+import { newTeam, parseHandles, TeamsForm, type TeamInput } from "@/components/compete/teams-form";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import { apiErrorMessage } from "@/lib/api-error";
+import apiClient from "@/lib/axios";
+
+const MAX_MEMBERS = 16;
+const RATINGS = Array.from({ length: 28 }, (_, i) => 800 + i * 100);
+const DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420];
+const STARTS_IN = [0, 5, 10, 15, 30, 60];
+
+const inMinutes = (minutes: number) =>
+  minutes % 60 === 0 ? `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}` : minutes < 60 ? `${minutes} minutes` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+
+/** What is wrong with the teams, or null. */
+function teamsError(teams: TeamInput[]): string | null {
+  const names = teams.map((t) => t.name.trim().toLowerCase());
+  if (names.some((n) => !n)) return "Give every team a name.";
+  if (new Set(names).size !== names.length) return "Two teams have the same name.";
+  const members = teams.map((t) => parseHandles(t.handles));
+  if (members.some((m) => m.length === 0)) return "Every team needs at least one Codeforces handle.";
+  if (members.some((m) => m.length > MAX_MEMBERS)) return `A team can have at most ${MAX_MEMBERS} players.`;
+  const handles = members.flat().map((h) => h.toLowerCase());
+  const repeated = handles.find((h, i) => handles.indexOf(h) !== i);
+  return repeated ? `${repeated} is listed twice.` : null;
+}
+
+export function MatchCreationForm({ ownHandle }: { ownHandle: string | null }) {
   const router = useRouter();
-  const [teams, setTeams] = useState<TeamInput[]>([]);
-
-  const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-
-  const [date, setDate] = useState(today);
-  const [time, setTime] = useState("13:00"); // 24-hour format
-  const [duration, setDuration] = useState("1:00");
+  const [teams, setTeams] = useState<TeamInput[]>(() => {
+    const first = newTeam([], ownHandle ?? "");
+    return [first, newTeam([first])];
+  });
+  const [startsIn, setStartsIn] = useState("5");
+  const [startAt, setStartAt] = useState("");
+  const [duration, setDuration] = useState(60);
   const [minRating, setMinRating] = useState(800);
   const [maxRating, setMaxRating] = useState(1600);
-  const [selectedMode, setSelectedMode] = useState<"classic" | "replace">("classic");
-  const [selectedGridSize, setSelectedGridSize] = useState<number>(5);
-  const [replaceIncrement, setReplaceIncrement] = useState<number>(100);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [timeoutMinutes, setTimeoutMinutes] = useState("0:00");
-  const [showRatings, setShowRatings] = useState<boolean>(true);
-  const [fetchProgress, setFetchProgress] = useState("");
+  const [mode, setMode] = useState<"classic" | "replace">("classic");
+  const [increment, setIncrement] = useState(100);
+  const [gridSize, setGridSize] = useState("5");
+  const [showRatings, setShowRatings] = useState(true);
+  const [progress, setProgress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Fetch solved problem keys directly from Codeforces via the browser
-  // This distributes API load across user IPs instead of hitting Render's single IP
-  async function fetchSolvedKeys(handles: string[]): Promise<string[]> {
-    const solvedSet = new Set<string>();
-    for (let i = 0; i < handles.length; i++) {
-      const handle = handles[i];
-      setFetchProgress(`Fetching solved problems for ${handle} (${i + 1}/${handles.length})...`);
-      try {
-        const res = await axios.get(
-          `https://codeforces.com/api/user.status?handle=${handle}&from=1&count=5000`
-        );
-        if (res.data.status === "OK") {
-          for (const sub of res.data.result) {
-            if (sub.verdict === "OK" && sub.problem?.contestId) {
-              solvedSet.add(`${sub.problem.contestId}-${sub.problem.index}`);
-            }
-          }
-        }
-      } catch (err) {
-        console.warn(`Failed to fetch submissions for ${handle}`, err);
-      }
-      // Small delay between users to be polite to CF API
-      if (i < handles.length - 1) {
-        await new Promise(r => setTimeout(r, 300));
-      }
-    }
-    setFetchProgress("");
-    return Array.from(solvedSet);
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (teams.length < 2) {
-      alert("At least 2 teams are required.");
-      return;
-    }
-    const usedColors = new Set();
-    for (const team of teams) {
-      if (!team.name.trim()) {
-        alert("Each team must have a name.");
-        return;
-      }
-      if (!team.color || usedColors.has(team.color)) {
-        alert("Each team must have a unique color.");
-        return;
-      }
-      usedColors.add(team.color);
-
-      if (team.members.length < 1 || team.members.length > 16) {
-        alert("Each team must have 1 to 16 members.");
-        return;
-      }
-      if (team.members.some((m) => !m.trim())) {
-        alert("All member handles must be filled.");
-        return;
-      }
-      for (const member of team.members) {
-        try {
-          const res = await axios.get(`https://codeforces.com/api/user.info?handles=${member}`);
-          if (res.data.status !== "OK") {
-            alert(`Invalid handle: ${member}`);
-            return;
-          }
-        } catch {
-          alert(`Failed to validate handle: ${member}`);
-          return;
-        }
-      }
-    }
-
-    const allHandles = teams.flatMap((team) => team.members.map((h) => h.trim().toLowerCase()));
-    const uniqueHandles = new Set(allHandles);
-    if (uniqueHandles.size !== allHandles.length) {
-      alert("Each Codeforces handle must be unique across all teams.");
-      return;
-    }
-
-    const teamNames = teams.map((t) => t.name.trim().toLowerCase());
-    const uniqueNames = new Set(teamNames);
-    if (uniqueNames.size !== teamNames.length) {
-      alert("Each team must have a unique name.");
-      return;
-    }
-
-    const [hours, minutes] = duration.split(":").map(Number);
-    if (isNaN(hours) || isNaN(minutes)) {
-      alert("Invalid duration format. Please use hh:mm.");
-      return;
-    }
-
-    let timeoutMinutesValue = null;
-    if (timeoutMinutes) {
-      const [hoursT, minutesT] = timeoutMinutes.split(":").map(Number);
-      if (isNaN(hoursT) || isNaN(minutesT)) {
-        alert("Invalid timeout format. Please use hh:mm.");
-        return;
-      }
-      timeoutMinutesValue = hoursT * 60 + minutesT;
-    }
-
-    if (isNaN(minRating) || isNaN(maxRating) || isNaN(replaceIncrement)) {
-      alert("Invalid rating or increment format.");
-      return;
-    }
-    if (!Number.isInteger(minRating) || !Number.isInteger(maxRating) || !Number.isInteger(replaceIncrement)) {
-      alert("Ratings and increments must be integers.");
-      return;
-    }
-    if (maxRating < 800 || maxRating > 3500 || minRating < 800 || minRating > 3500) {
-      alert("Ratings must be in the range [800, 3500].");
-      return;
-    }
-    if (replaceIncrement < 100 || replaceIncrement > 2700) {
-      alert("Replace value must be in the range [100, 2700].");
-      return;
-    }
-    if (minRating % 100 !== 0 || maxRating % 100 !== 0 || replaceIncrement % 100 !== 0) {
-      alert("Ratings and increments must be in steps of 100.");
-      return;
-    }
-    if (maxRating < minRating) {
-      alert("Maximum rating must be greater than or equal to minimum rating.");
-      return;
-    }
-
-    const durationMinutes = hours * 60 + minutes;
-    if (durationMinutes > 420) {
-      alert("Duration cannot exceed 7 hours (420 minutes).");
-      return;
-    }
-
-    const startTime = new Date(`${date}T${time}`);
-    if (isNaN(startTime.getTime())) {
-      alert("Invalid start time.");
-      return;
-    }
-    if (startTime.getTime() < Date.now()) {
-      alert("Match cannot start in the past.");
-      return;
-    }
-
-    setIsSubmitting(true);
+  /** Every handle must exist. One request covers all of them. */
+  const checkHandles = async (handles: string[]) => {
+    setProgress("Checking the handles…");
     try {
-      // Fetch solved problem keys from Codeforces directly via the browser
-      const allHandles = teams.flatMap((team) => team.members.map((h) => h.trim()));
-      const solvedKeys = await fetchSolvedKeys(allHandles);
-
-      const matchData = {
-        startTime: startTime.toISOString(),
-        durationMinutes,
-        minRating,
-        maxRating,
-        mode: selectedMode,
-        gridSize: selectedGridSize,
-        replaceIncrement: selectedMode === "replace" ? replaceIncrement : undefined,
-        teams: teams,
-        timeoutMinutes: timeoutMinutesValue,
-        problems: [],
-        solveLog: [],
-        showRatings,
-        solvedKeys,
-      };
-
-      setFetchProgress("Creating match...");
-      const res = await apiClient.post("/api/compete/matches", matchData, { timeout: 60000 });
-      const created = res.data;
-      const newMatchId = created?.id ?? created?.match?.id;
-      if (!newMatchId) {
-        alert("Could not create match, no id returned");
-        setIsSubmitting(false);
-        setFetchProgress("");
-        return;
-      }
-      router.push(`/compete/${newMatchId}`);
+      await axios.get("https://codeforces.com/api/user.info", { params: { handles: handles.join(";") } });
     } catch (err) {
-      console.error("Error creating match", err);
-      alert("Error creating match: " + (axios.isAxiosError(err) && err.response?.data?.message ? err.response.data.message : (err as Error).message));
-      setIsSubmitting(false);
-      setFetchProgress("");
+      // Codeforces names the one it could not find: "handles: User with handle x not found".
+      const comment = axios.isAxiosError(err) ? (err.response?.data as { comment?: string } | undefined)?.comment : null;
+      const missing = comment?.match(/handle (\S+) not found/i)?.[1];
+      throw new Error(
+        missing ? `There is no Codeforces user called ${missing}.` : "Codeforces did not answer. Wait a minute and try again."
+      );
     }
   };
 
-  const inputClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-colors";
-  const labelClass = "text-sm font-medium text-foreground mb-1 block";
+  /**
+   * What the players have already solved, so it can be left off the board. Read
+   * by the browser, which spreads the load on Codeforces over the players
+   * instead of one server. A player whose list cannot be read is skipped.
+   */
+  const solvedBefore = async (handles: string[]) => {
+    const solved = new Set<string>();
+    for (const [i, handle] of handles.entries()) {
+      setProgress(`Reading what ${handle} has solved (${i + 1} of ${handles.length})…`);
+      try {
+        const res = await axios.get("https://codeforces.com/api/user.status", { params: { handle, from: 1, count: 5000 } });
+        for (const sub of res.data.result ?? []) {
+          if (sub.verdict === "OK" && sub.problem?.contestId) solved.add(`${sub.problem.contestId}-${sub.problem.index}`);
+        }
+      } catch (err) {
+        console.warn(`Could not read the submissions of ${handle}`, err);
+      }
+      if (i < handles.length - 1) await new Promise((r) => setTimeout(r, 300));
+    }
+    return [...solved];
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const wrong =
+      teamsError(teams) ??
+      (maxRating < minRating ? "The hardest rating is below the easiest." : null) ??
+      (startsIn === "at" && !(new Date(startAt).getTime() > Date.now()) ? "Choose a start time that has not passed." : null);
+    setError(wrong);
+    if (wrong) return;
+
+    try {
+      const handles = teams.flatMap((t) => parseHandles(t.handles));
+      await checkHandles(handles);
+      const solvedKeys = await solvedBefore(handles);
+      setProgress("Filling the board…");
+      // Counted from now, after the lookups, so they do not eat into the wait.
+      const startTime = startsIn === "at" ? new Date(startAt) : new Date(Date.now() + Number(startsIn) * 60_000);
+      const res = await apiClient.post(
+        "/api/compete/matches",
+        {
+          startTime: startTime.toISOString(),
+          durationMinutes: duration,
+          minRating,
+          maxRating,
+          mode,
+          gridSize: Number(gridSize),
+          replaceIncrement: mode === "replace" ? increment : undefined,
+          teams: teams.map((t) => ({ name: t.name.trim(), color: t.color, members: parseHandles(t.handles) })),
+          timeoutMinutes: null,
+          showRatings,
+          solvedKeys,
+        },
+        { timeout: 60_000 }
+      );
+      const id = res.data?.id;
+      if (!id) throw new Error("The server did not return the new match. Try again.");
+      router.push(`/compete/${id}`);
+    } catch (err) {
+      setError(axios.isAxiosError(err) ? apiErrorMessage(err, "Could not create the match. Try again.") : (err as Error).message);
+      setProgress(null);
+    }
+  };
+
+  const ratingOptions = RATINGS.map((r) => (
+    <option key={r} value={r}>
+      {r}
+    </option>
+  ));
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col lg:flex-row gap-8 w-full">
-      <div className="flex-1 w-full">
-        <h3 className="text-xl font-bold text-foreground mb-4">Teams</h3>
-        <TeamsForm onTeamsChange={setTeams} />
-      </div>
+    <form onSubmit={submit} className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <section>
+        <h2 className="mb-4 font-heading text-xl font-bold">Teams</h2>
+        <TeamsForm teams={teams} onChange={setTeams} />
+      </section>
 
-      <div className="flex-1 w-full">
-        <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
-          <h3 className="text-xl font-bold text-foreground mb-4">Match Options</h3>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Date</label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className={inputClass}
-                required
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Time</label>
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className={inputClass}
-                step="60"
-                required
-              />
-            </div>
+      <section>
+        <h2 className="mb-4 font-heading text-xl font-bold">Board</h2>
+        <div className="space-y-5">
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Size</p>
+            <Segmented
+              label="Board size"
+              value={gridSize}
+              onChange={setGridSize}
+              options={["3", "4", "5", "6"].map((n) => ({ value: n, label: `${n} × ${n}` }))}
+            />
           </div>
-
           <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Duration (hh:mm)</label>
-              <input
-                type="text"
-                placeholder="1:30"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                className={inputClass}
-                pattern="^\d+:\d{2}$"
-                required
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Timeout (hh:mm)</label>
-              <input
-                type="text"
-                placeholder="0:00"
-                value={timeoutMinutes}
-                onChange={(e) => setTimeoutMinutes(e.target.value)}
-                className={inputClass}
-                pattern="^\d+:\d{2}$"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Min Rating</label>
-              <input
-                type="text"
-                value={minRating}
-                onChange={(e) => setMinRating(Number(e.target.value))}
-                className={inputClass}
-                pattern="[0-9]+"
-                required
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Max Rating</label>
-              <input
-                type="text"
-                value={maxRating}
-                onChange={(e) => setMaxRating(Number(e.target.value))}
-                className={inputClass}
-                pattern="[0-9]+"
-                required
-              />
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Game Mode</label>
-              <select
-                value={selectedMode}
-                onChange={(e) => setSelectedMode(e.target.value as "classic" | "replace")}
-                className={inputClass + " bg-surface-2"}
-              >
-                <option value="classic">Classic</option>
-                <option value="replace">Replace</option>
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>Grid Size</label>
-              <select
-                value={selectedGridSize}
-                onChange={(e) => setSelectedGridSize(parseInt(e.target.value))}
-                className={inputClass + " bg-surface-2"}
-              >
-                {[3, 4, 5, 6].map((size) => (
-                  <option key={size} value={size}>
-                    {size} x {size}
+            <Field label="Easiest problem" required>
+              <Select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))}>
+                {ratingOptions}
+              </Select>
+            </Field>
+            <Field label="Hardest problem" required>
+              <Select value={maxRating} onChange={(e) => setMaxRating(Number(e.target.value))}>
+                {ratingOptions}
+              </Select>
+            </Field>
+            <Field label="Starts" required>
+              <Select value={startsIn} onChange={(e) => setStartsIn(e.target.value)}>
+                {STARTS_IN.map((m) => (
+                  <option key={m} value={m}>
+                    {m === 0 ? "Right away" : `In ${inMinutes(m)}`}
                   </option>
                 ))}
-              </select>
-            </div>
+                <option value="at">At a set time</option>
+              </Select>
+            </Field>
+            <Field label="Lasts" required>
+              <Select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+                {DURATIONS.map((m) => (
+                  <option key={m} value={m}>
+                    {inMinutes(m)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </div>
-
-          {selectedMode === "replace" && (
-            <div>
-              <label className={labelClass}>Replace Increment</label>
-              <input
-                type="text"
-                value={replaceIncrement}
-                onChange={(e) => setReplaceIncrement(Number(e.target.value))}
-                className={inputClass}
-                pattern="[0-9]+"
-                required
-              />
-            </div>
+          {startsIn === "at" && (
+            <Field label="Start time" required>
+              <Input type="datetime-local" required value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+            </Field>
           )}
-
           <div>
-            <label className={labelClass}>Show Problem Ratings</label>
-            <div className="inline-flex rounded-md shadow-sm">
-              <button
-                type="button"
-                onClick={() => setShowRatings(true)}
-                className={`px-4 py-2 text-sm font-medium rounded-l-md border border-border ${showRatings ? 'bg-indigo-600 text-white' : 'bg-background text-muted-foreground hover:bg-accent'}`}
-              >
-                Show
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRatings(false)}
-                className={`px-4 py-2 text-sm font-medium rounded-r-md border border-border border-l-0 ${!showRatings ? 'bg-indigo-600 text-white' : 'bg-background text-muted-foreground hover:bg-accent'}`}
-              >
-                Hide
-              </button>
-            </div>
+            <p className="mb-1.5 text-sm font-medium">Mode</p>
+            <Segmented
+              label="Mode"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "classic", label: "Classic" },
+                { value: "replace", label: "Replace" },
+              ]}
+            />
+            <p className="mt-1.5 text-meta text-fg-muted">
+              {mode === "classic"
+                ? "A solved square is yours for good."
+                : "A solved problem is swapped for a harder one, and the square can be taken again."}
+            </p>
           </div>
-
-          <div className="pt-4 mt-4 border-t border-border">
-            {fetchProgress && (
-              <p className="text-sm text-indigo-500 mb-3 text-center animate-pulse">{fetchProgress}</p>
-            )}
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full inline-flex justify-center items-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? (
-                <>
-                  <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                  </svg>
-                  Creating...
-                </>
-              ) : (
-                "Create Match"
-              )}
-            </button>
-          </div>
+          {mode === "replace" && (
+            <Field label="Harder by" required>
+              <Select value={increment} onChange={(e) => setIncrement(Number(e.target.value))}>
+                {[100, 200, 300, 400, 500].map((n) => (
+                  <option key={n} value={n}>
+                    {n} rating points
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <label className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={showRatings}
+              onChange={(e) => setShowRatings(e.target.checked)}
+              className="size-4 accent-primary"
+            />
+            Show each problem&apos;s rating on the board
+          </label>
         </div>
-      </div>
+
+        <div className="mt-8 border-t border-hairline pt-6">
+          {error && (
+            <p role="alert" className="mb-4 rounded-control bg-bad/10 p-3 text-sm text-bad">
+              {error}
+            </p>
+          )}
+          <Button type="submit" size="lg" className="w-full" disabled={progress !== null}>
+            {progress ? "Creating…" : "Create match"}
+          </Button>
+          <p role="status" className="mt-2 min-h-5 text-center text-meta text-fg-muted">
+            {progress}
+          </p>
+        </div>
+      </section>
     </form>
   );
 }

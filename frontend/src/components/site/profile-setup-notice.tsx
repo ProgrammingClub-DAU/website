@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { dashboardService } from "@/lib/services/dashboard";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import type { Profile } from "@/types/api";
 
@@ -52,34 +54,27 @@ export function ProfileSetupNotice({ profile, onFix, className }: ProfileSetupNo
   return (
     <div
       role="status"
-      className={`flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100 sm:flex-row sm:items-start sm:justify-between ${className ?? ""}`}
+      className={cn(
+        "flex flex-col gap-3 rounded-panel border border-warn/40 bg-warn/8 p-4 text-sm sm:flex-row sm:items-center sm:justify-between",
+        className
+      )}
     >
-      <div className="flex gap-2.5">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />
-        <div>
-          <p className="font-semibold text-amber-200">Your profile needs attention</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-amber-100/90">
-            {issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </div>
+      <div>
+        <p className="font-semibold">Your profile needs attention</p>
+        <ul className="mt-1 space-y-0.5 text-fg-muted">
+          {issues.map((issue) => (
+            <li key={issue}>{issue}</li>
+          ))}
+        </ul>
       </div>
       {onFix ? (
-        <button
-          type="button"
-          onClick={onFix}
-          className="shrink-0 self-start rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-500/20"
-        >
+        <Button variant="outline" size="sm" onClick={onFix}>
           Fix it now
-        </button>
+        </Button>
       ) : (
-        <Link
-          href="/profile"
-          className="shrink-0 self-start rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-500/20"
-        >
-          Go to my profile
-        </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/profile">Open your profile</Link>
+        </Button>
       )}
     </div>
   );

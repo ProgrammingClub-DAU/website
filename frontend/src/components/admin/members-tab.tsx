@@ -154,7 +154,7 @@ export function MembersTab() {
     {
       key: "id",
       header: "ID",
-      className: "font-mono text-xs text-fg-muted",
+      className: "tabular-nums text-xs text-fg-muted",
       render: (m) => `#${m.id}`,
     },
     {
@@ -178,14 +178,14 @@ export function MembersTab() {
           <Link href={`/profile/${m.id}`} className="font-semibold text-foreground hover:underline hover:text-primary">
             {m.name}
           </Link>
-          <div className="font-mono text-micro text-fg-muted">{m.email}</div>
+          <div className="tabular-nums text-xs text-fg-muted">{m.email}</div>
         </div>
       ),
     },
     {
       key: "phoneNumber",
       header: "Phone",
-      className: "font-mono text-xs",
+      className: "tabular-nums text-xs",
       render: (m) => m.phoneNumber || <span className="text-fg-subtle">--</span>,
     },
     {
@@ -225,7 +225,7 @@ export function MembersTab() {
       header: "Club Role",
       render: (m) => (
         <div className="flex items-center gap-2">
-          <ClubRoleBadge clubRole={m.clubRole} showIcon={false} />
+          <ClubRoleBadge clubRole={m.clubRole} />
           <select
             value={m.clubRole || "STUDENT"}
             disabled={actionLoadingId === m.id}
@@ -252,11 +252,11 @@ export function MembersTab() {
       header: "Profile",
       render: (m) =>
         m.profileComplete ? (
-          <span className="inline-flex items-center gap-1 text-nano font-semibold text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
             <CheckCircle2 className="size-3.5" /> Complete
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-nano text-fg-subtle">
+          <span className="inline-flex items-center gap-1 text-xs text-fg-subtle">
             <AlertTriangle className="size-3.5" /> Incomplete
           </span>
         ),
@@ -280,7 +280,7 @@ export function MembersTab() {
             title={isSelf ? "You cannot change your own platform role" : undefined}
             className={`rounded-full border px-2.5 py-0.5 text-nano font-semibold transition-all ${
               isAdmin
-                ? "border-red-500/40 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                ? "border-bad/40 bg-bad/10 text-bad hover:bg-bad/20"
                 : "border-border bg-surface-2 text-fg-muted hover:border-primary/40 hover:text-foreground"
             }`}
           >
@@ -298,7 +298,7 @@ export function MembersTab() {
           onClick={() => handleDeleteUser(m.id, m.name)}
           disabled={actionLoadingId === m.id || currentUser?.id === m.id}
           title={currentUser?.id === m.id ? "You cannot delete your own account" : "Delete user"}
-          className="rounded-control p-1 text-fg-muted hover:bg-red-500/10 hover:text-red-400 transition-colors"
+          className="rounded-control p-1 text-fg-muted hover:bg-bad/10 hover:text-bad transition-colors"
         >
           <Trash2 className="size-4" />
         </button>
@@ -312,8 +312,8 @@ export function MembersTab() {
         <div
           className={`flex items-center justify-between rounded-panel border p-3 text-xs ${
             statusMessage.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-              : "border-red-500/30 bg-red-500/10 text-red-400"
+              ? "border-ok/30 bg-ok/10 text-ok"
+              : "border-bad/30 bg-bad/10 text-bad"
           }`}
         >
           <span>{statusMessage.text}</span>
@@ -366,22 +366,22 @@ export function MembersTab() {
                   </div>
                   <div>
                     <div className="font-semibold text-foreground line-clamp-1">{m.name}</div>
-                    <div className="font-mono text-xs text-fg-muted">#{m.id} {m.academicYear ? `• ${ACADEMIC_YEAR_LABELS[m.academicYear]}` : ""}</div>
+                    <div className="tabular-nums text-xs text-fg-muted">#{m.id} {m.academicYear ? `• ${ACADEMIC_YEAR_LABELS[m.academicYear]}` : ""}</div>
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => handleDeleteUser(m.id, m.name)} disabled={actionLoadingId === m.id || currentUser?.id === m.id} title={currentUser?.id === m.id ? "You cannot delete your own account" : "Delete user"} className="p-1 text-fg-muted hover:text-red-400 transition-colors disabled:opacity-50">
+                  <button onClick={() => handleDeleteUser(m.id, m.name)} disabled={actionLoadingId === m.id || currentUser?.id === m.id} title={currentUser?.id === m.id ? "You cannot delete your own account" : "Delete user"} className="p-1 text-fg-muted hover:text-bad transition-colors disabled:opacity-50">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded border border-border/50 bg-surface-2/50 p-2 space-y-1">
+                <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
                   <div className="text-fg-subtle">Role</div>
-                  <div><ClubRoleBadge clubRole={m.clubRole} showIcon={false} /></div>
+                  <div><ClubRoleBadge clubRole={m.clubRole} /></div>
                 </div>
-                <div className="rounded border border-border/50 bg-surface-2/50 p-2 space-y-1">
+                <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
                   <div className="text-fg-subtle">Platform</div>
                   <div className="font-semibold">{m.role.replace("ROLE_", "")}</div>
                 </div>

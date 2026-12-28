@@ -8,7 +8,7 @@ import type { Metadata } from "next";
 import LoginForm from "./login-form";
 
 export const metadata: Metadata = {
-  title: "Sign In",
+  title: "Sign in",
   description: "Sign in to your Programming Club account.",
   robots: { index: false },
 };

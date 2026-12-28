@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
-import { Download, ExternalLink } from "lucide-react";
+import { CalendarPlus, Download } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { calendarService } from "@/lib/services/calendar";
 
 interface AddToCalendarProps {
@@ -11,6 +12,8 @@ interface AddToCalendarProps {
   location?: string | null;
   startDateIso: string;
   durationMinutes?: number;
+  /** One short button, for a row in a list. */
+  compact?: boolean;
 }
 
 export function AddToCalendar({
@@ -20,6 +23,7 @@ export function AddToCalendar({
   location = "",
   startDateIso,
   durationMinutes = 120,
+  compact = false,
 }: AddToCalendarProps) {
   // Parse start and end date for Google Calendar URL (YYYYMMDDTHHmmssZ)
   const startDate = new Date(startDateIso);
@@ -39,27 +43,18 @@ export function AddToCalendar({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* Google Calendar Link */}
-      <a
-        href={googleCalendarUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1.5 rounded-xl border border-foreground/10 bg-surface-2 px-3 py-1.5 text-xs font-medium text-foreground hover:border-primary/40 hover:bg-surface-3 transition-colors shadow-xs"
-      >
-        <ExternalLink className="size-3.5 text-primary" />
-        Google Calendar
-      </a>
-
-      {/* ICS Download */}
-      {icsDownloadUrl && (
-        <a
-          href={icsDownloadUrl}
-          download={`${title.toLowerCase().replace(/[^a-z0-9]/g, "-")}.ics`}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-foreground/10 bg-surface-2 px-3 py-1.5 text-xs font-medium text-foreground hover:border-hairline-strong hover:bg-surface-3 transition-colors shadow-xs"
-        >
-          <Download className="size-3.5 text-fg-muted" />
-          Apple / Outlook (.ics)
+      <Button asChild variant="outline" size="sm">
+        <a href={googleCalendarUrl} target="_blank" rel="noopener noreferrer">
+          <CalendarPlus aria-hidden /> {compact ? "Add" : "Google Calendar"}
+          {compact && <span className="sr-only"> {title} to Google Calendar</span>}
         </a>
+      </Button>
+      {icsDownloadUrl && !compact && (
+        <Button asChild variant="outline" size="sm">
+          <a href={icsDownloadUrl} download={`${title.toLowerCase().replace(/[^a-z0-9]/g, "-")}.ics`}>
+            <Download aria-hidden /> Apple or Outlook
+          </a>
+        </Button>
       )}
     </div>
   );

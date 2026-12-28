@@ -1,278 +1,120 @@
 "use client";
 
-import { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, ArrowRightLeft, Users, AlertCircle, Loader2 } from "lucide-react";
-import { statsService } from "@/lib/services/stats";
-import { dashboardService } from "@/lib/services/dashboard";
+import { Suspense, useEffect, useState } from "react";
+import { ArrowRightLeft } from "lucide-react";
+
 import { CompareView } from "@/components/site/compare-view";
-import { PageTitle, Eyebrow } from "@/components/site/primitives";
+import { MemberPicker } from "@/components/site/member-picker";
+import { PageHeader, Section } from "@/components/site/primitives";
+import { Button } from "@/components/ui/button";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { apiErrorMessage } from "@/lib/api-error";
+import { statsService } from "@/lib/services/stats";
 import { useAuthStore } from "@/store/auth";
-import type { CompareResult, PublicMember } from "@/types/api";
+import type { CompareResult } from "@/types/api";
 
-function CompareContent() {
+/** A member id from the address, or null when it is missing or not a number. */
+function memberId(value: string | null): number | null {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function Compare() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const currentUser = useAuthStore((s) => s.user);
+  const params = useSearchParams();
+  const me = useAuthStore((s) => s.user);
+  // The address is the state, so any comparison can be shared as a link. The
+  // first side starts as whoever is signed in.
+  const a = memberId(params.get("a")) ?? me?.id ?? null;
+  const b = memberId(params.get("b"));
+  const [names, setNames] = useState<Record<number, string>>({});
+  const [result, setResult] = useState<{ key: string; data?: CompareResult; error?: string } | null>(null);
+  const key = a && b ? `${a}-${b}` : null;
+  const shown = result?.key === key ? result : null;
 
-  const paramA = searchParams.get("a");
-  const paramB = searchParams.get("b");
-
-  const [memberAId, setMemberAId] = useState<number | null>(
-    paramA ? parseInt(paramA, 10) : currentUser ? currentUser.id : null
-  );
-  const [memberBId, setMemberBId] = useState<number | null>(
-    paramB ? parseInt(paramB, 10) : null
-  );
-
-  const [searchA, setSearchA] = useState("");
-  const [searchB, setSearchB] = useState("");
-  const [resultsA, setResultsA] = useState<PublicMember[]>([]);
-  const [resultsB, setResultsB] = useState<PublicMember[]>([]);
-  const [isSearchingA, setIsSearchingA] = useState(false);
-  const [isSearchingB, setIsSearchingB] = useState(false);
-
-  const [compareData, setCompareData] = useState<CompareResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Sync URL with selected member IDs
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (memberAId) params.set("a", memberAId.toString());
-    if (memberBId) params.set("b", memberBId.toString());
-    const newQuery = params.toString();
-    const currentQuery = searchParams.toString();
-    if (newQuery !== currentQuery) {
-      router.replace(`/compare?${newQuery}`, { scroll: false });
-    }
-  }, [memberAId, memberBId, router, searchParams]);
-
-  // Load comparison whenever both A and B are selected
-  useEffect(() => {
-    if (!memberAId || !memberBId) {
-      setCompareData(null);
-      return;
-    }
-
-    let isMounted = true;
-    setIsLoading(true);
-    setError(null);
-
+    if (!a || !b) return;
+    let ignore = false;
+    const key = `${a}-${b}`;
     statsService
-      .compare(memberAId, memberBId)
-      .then((data) => {
-        if (isMounted) setCompareData(data);
-      })
-      .catch((err) => {
-        if (isMounted) {
-          setError(
-            err.response?.data?.message || "Failed to load comparison data. Please check member selections."
-          );
-        }
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
-
+      .compare(a, b)
+      .then((data) => !ignore && setResult({ key, data }))
+      .catch((err) => !ignore && setResult({ key, error: apiErrorMessage(err, "Pick two different members and try again.") }));
     return () => {
-      isMounted = false;
+      ignore = true;
     };
-  }, [memberAId, memberBId]);
+  }, [a, b]);
 
-  // Search debouncing for Member A
-  useEffect(() => {
-    if (!searchA.trim() || searchA.length < 2) {
-      setResultsA([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setIsSearchingA(true);
-      try {
-        const res = await dashboardService.getMembers(searchA.trim(), 0, 10);
-        setResultsA(res.content);
-      } catch {
-        setResultsA([]);
-      } finally {
-        setIsSearchingA(false);
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchA]);
-
-  // Search debouncing for Member B
-  useEffect(() => {
-    if (!searchB.trim() || searchB.length < 2) {
-      setResultsB([]);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setIsSearchingB(true);
-      try {
-        const res = await dashboardService.getMembers(searchB.trim(), 0, 10);
-        setResultsB(res.content);
-      } catch {
-        setResultsB([]);
-      } finally {
-        setIsSearchingB(false);
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchB]);
-
-  const swapMembers = () => {
-    const temp = memberAId;
-    setMemberAId(memberBId);
-    setMemberBId(temp);
+  const go = (nextA: number | null, nextB: number | null) => {
+    const query = new URLSearchParams();
+    if (nextA) query.set("a", String(nextA));
+    if (nextB) query.set("b", String(nextB));
+    router.replace(`/compare?${query}`, { scroll: false });
+  };
+  const nameOf = (id: number | null) => {
+    if (!id) return null;
+    if (shown?.data?.memberA.id === id) return shown.data.memberA.name;
+    if (shown?.data?.memberB.id === id) return shown.data.memberB.name;
+    return names[id] ?? (me?.id === id ? me.fullName : null);
   };
 
   return (
-    <div className="container-page py-10 max-w-4xl mx-auto space-y-8">
-      {/* ── Page Header ── */}
-      <div>
-        <Eyebrow>Head-to-Head Analytics</Eyebrow>
-        <PageTitle>Compare Members</PageTitle>
-        <p className="mt-2 text-body text-fg-muted max-w-xl">
-          Side-by-side performance comparison across Codeforces, LeetCode, solves, contest history, and direct rated head-to-head records.
-        </p>
+    <>
+      <div className="grid gap-4 md:grid-cols-[1fr_auto_1fr] md:items-end">
+        <MemberPicker
+          label="First member"
+          selectedName={nameOf(a)}
+          onPick={(m) => {
+            setNames((prev) => ({ ...prev, [m.id]: m.name }));
+            go(m.id, b);
+          }}
+        />
+        <Button variant="outline" size="icon" onClick={() => go(b, a)} disabled={!a || !b} aria-label="Swap sides" className="max-md:hidden">
+          <ArrowRightLeft aria-hidden />
+        </Button>
+        <MemberPicker
+          label="Second member"
+          selectedName={nameOf(b)}
+          onPick={(m) => {
+            setNames((prev) => ({ ...prev, [m.id]: m.name }));
+            go(a, m.id);
+          }}
+        />
       </div>
 
-      {/* ── Member Selectors Bar ── */}
-      <div className="grid grid-cols-1 md:grid-cols-[1fr,auto,1fr] items-center gap-3 rounded-panel border border-hairline bg-surface/70 p-4 backdrop-blur-md">
-        {/* Selector A */}
-        <div className="relative">
-          <label className="block text-nano font-mono text-fg-muted uppercase tracking-caps mb-1.5">
-            Member 1 {compareData && `(${compareData.memberA.name})`}
-          </label>
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 size-4 text-fg-subtle" />
-            <input
-              type="text"
-              placeholder={compareData ? compareData.memberA.name : "Search name, ID or handle..."}
-              value={searchA}
-              onChange={(e) => setSearchA(e.target.value)}
-              className="w-full rounded-control border border-hairline bg-surface-elevated/60 pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring font-body"
-            />
-            {isSearchingA && (
-              <Loader2 className="absolute right-3 top-2.5 size-4 animate-spin text-fg-subtle" />
-            )}
+      <div className="mt-10">
+        {!key ? (
+          <Notice title={a ? "Pick a second member" : "Pick two members"}>
+            Search by name or Codeforces handle to see their ratings, solves and shared contests side by side.
+          </Notice>
+        ) : !shown ? (
+          <div role="status" className="space-y-6">
+            <span className="sr-only">Loading</span>
+            <Skeleton className="h-24" />
+            <Skeleton className="h-80" />
           </div>
-          {resultsA.length > 0 && (
-            <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-control border border-border bg-surface-elevated shadow-xl">
-              {resultsA.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setMemberAId(m.id);
-                    setSearchA("");
-                    setResultsA([]);
-                  }}
-                  className="w-full px-3 py-2 text-left hover:bg-surface-elevated/80 flex items-center justify-between text-sm transition-colors border-b border-hairline last:border-0"
-                >
-                  <span className="font-medium text-foreground">{m.name}</span>
-                  <span className="font-mono text-nano text-fg-muted">
-                    {m.codeforcesHandle ? `@${m.codeforcesHandle}` : m.clubRole ? m.clubRole : "Member"}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Swap Button */}
-        <div className="flex justify-center md:pt-5">
-          <button
-            type="button"
-            onClick={swapMembers}
-            disabled={!memberAId || !memberBId}
-            title="Swap positions"
-            className="flex size-9 items-center justify-center rounded-full border border-hairline bg-surface-elevated text-fg-muted hover:text-foreground hover:bg-surface transition-all disabled:opacity-30 disabled:pointer-events-none"
-          >
-            <ArrowRightLeft className="size-4" />
-          </button>
-        </div>
-
-        {/* Selector B */}
-        <div className="relative">
-          <label className="block text-nano font-mono text-fg-muted uppercase tracking-caps mb-1.5">
-            Member 2 {compareData && `(${compareData.memberB.name})`}
-          </label>
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 size-4 text-fg-subtle" />
-            <input
-              type="text"
-              placeholder={compareData ? compareData.memberB.name : "Search name, ID or handle..."}
-              value={searchB}
-              onChange={(e) => setSearchB(e.target.value)}
-              className="w-full rounded-control border border-hairline bg-surface-elevated/60 pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring font-body"
-            />
-            {isSearchingB && (
-              <Loader2 className="absolute right-3 top-2.5 size-4 animate-spin text-fg-subtle" />
-            )}
-          </div>
-          {resultsB.length > 0 && (
-            <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-control border border-border bg-surface-elevated shadow-xl">
-              {resultsB.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setMemberBId(m.id);
-                    setSearchB("");
-                    setResultsB([]);
-                  }}
-                  className="w-full px-3 py-2 text-left hover:bg-surface-elevated/80 flex items-center justify-between text-sm transition-colors border-b border-hairline last:border-0"
-                >
-                  <span className="font-medium text-foreground">{m.name}</span>
-                  <span className="font-mono text-nano text-fg-muted">
-                    {m.codeforcesHandle ? `@${m.codeforcesHandle}` : m.clubRole ? m.clubRole : "Member"}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        ) : shown.data ? (
+          <CompareView data={shown.data} />
+        ) : (
+          <Notice tone="error" title="Could not compare these members">
+            {shown.error}
+          </Notice>
+        )}
       </div>
-
-      {/* ── Main Display Body ── */}
-      {isLoading ? (
-        <div className="flex flex-col items-center justify-center py-24 space-y-3">
-          <Loader2 className="size-8 animate-spin text-primary" />
-          <p className="font-mono text-label text-fg-muted">Loading head-to-head metrics...</p>
-        </div>
-      ) : error ? (
-        <div className="rounded-card border border-rose-500/30 bg-rose-500/10 p-4 text-rose-300 flex items-center gap-3">
-          <AlertCircle className="size-5 shrink-0" />
-          <p className="text-sm font-medium">{error}</p>
-        </div>
-      ) : compareData ? (
-        <CompareView data={compareData} />
-      ) : (
-        <div className="rounded-panel border border-dashed border-hairline py-20 px-4 text-center">
-          <Users className="mx-auto size-10 text-fg-subtle mb-3 opacity-60" />
-          <h3 className="font-heading text-lg font-medium text-foreground">
-            Select two members to compare
-          </h3>
-          <p className="mt-1 text-label text-fg-muted max-w-sm mx-auto">
-            Search by student name, ID, or Codeforces handle to view detailed comparative stats.
-          </p>
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 
 export default function ComparePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="container-page py-20 text-center font-mono text-label text-fg-muted">
-          Loading compare page...
-        </div>
-      }
-    >
-      <CompareContent />
-    </Suspense>
+    <>
+      <PageHeader title="Compare members" description="Ratings, problems solved and shared contests, side by side." />
+      <Section>
+        <Suspense fallback={<Skeleton className="h-16" />}>
+          <Compare />
+        </Suspense>
+      </Section>
+    </>
   );
 }

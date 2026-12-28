@@ -1,455 +1,311 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  ArrowRight,
-  BookmarkCheck,
-  Brain,
-  Clock,
-  Crosshair,
-  ExternalLink,
-  FastForward,
-  Gauge,
-  RotateCcw,
-  Shuffle,
-  Sparkles,
-  Target,
-} from "lucide-react";
-import { practiceService } from "@/lib/services/practice";
-import { apiErrorMessage } from "@/lib/api-error";
-import { contestService } from "@/lib/services/contests";
-import { statsService } from "@/lib/services/stats";
+import { useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
+
+import { PageHeader, Section } from "@/components/site/primitives";
 import { TopicStrengthChart } from "@/components/site/topic-strength-chart";
+import { Button } from "@/components/ui/button";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill } from "@/components/ui/pill";
+import { toast } from "@/components/ui/toast";
+import { apiErrorMessage } from "@/lib/api-error";
+import { rankColor, ratingToRank } from "@/lib/cf-ranks";
+import { MIN_SOLVES_FOR_FOCUS, timeAgo, topicLabel, verdictLabel } from "@/lib/practice";
+import { contestService } from "@/lib/services/contests";
+import { practiceService } from "@/lib/services/practice";
+import { statsService } from "@/lib/services/stats";
+import { formatServerTimestamp, serverDate } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import type {
-  PracticeSuggestionsResponseDto,
-  PracticeSuggestion,
   MyUpsolvesDto,
+  PracticeSuggestion,
+  PracticeSuggestionsResponseDto,
   TopicStrengthResponse,
   TryAgainProblem,
 } from "@/types/api";
-import { MIN_SOLVES_FOR_FOCUS, timeAgo, topicLabel, verdictLabel } from "@/lib/practice";
-import { cn, serverDate } from "@/lib/utils";
 
 const HOW_IT_WORKS = [
   {
-    icon: Brain,
-    title: "We read your solves",
-    body: "Every problem you've solved on Codeforces, synced automatically.",
+    title: "Your solves are read from Codeforces",
+    body: "Every problem you have solved there, synced on its own.",
   },
   {
-    icon: Gauge,
-    title: "We estimate your level",
-    body: "Overall and in 18 topics, from the hardest problems you've solved in each.",
+    title: "Your level is worked out",
+    body: "Overall and in 18 topics, from the hardest problems you have solved in each.",
   },
   {
-    icon: Target,
-    title: "We pick the right problems",
-    body: "In your weakest topics, where you have a 40–70% chance: hard enough to learn from, doable enough to finish.",
+    title: "Problems are picked to stretch you",
+    body: "Mostly from your weakest topics, where you have a 40–70% chance of solving them.",
   },
-] as const;
+];
+
+/** `undefined` while it loads, null when it could not be loaded. */
+type Loaded<T> = T | null | undefined;
+
+function logged<T>(what: string, promise: Promise<T>): Promise<T | null> {
+  return promise.catch((err) => {
+    console.error(`Failed to load ${what}:`, err);
+    return null;
+  });
+}
 
 export default function PracticePage() {
-  const { isAuthenticated, user: currentUser } = useAuthStore();
+  const userId = useAuthStore((s) => s.user?.id);
+  return (
+    <>
+      <PageHeader
+        title="Practice"
+        description="Problems picked from your own Codeforces history: in the topics you are weakest at, at a difficulty you can just about manage. A new mix every day."
+      />
+      {userId ? <MyPractice key={userId} userId={userId} /> : <SignedOut />}
+    </>
+  );
+}
 
-  const [suggestions, setSuggestions] = useState<PracticeSuggestionsResponseDto | null>(null);
-  const [myUpsolves, setMyUpsolves] = useState<MyUpsolvesDto | null>(null);
-  const [topicStrength, setTopicStrength] = useState<TopicStrengthResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [skippingId, setSkippingId] = useState<number | null>(null);
+function SignedOut() {
+  return (
+    <Section>
+      <ol className="grid gap-x-10 gap-y-8 border-t border-hairline pt-8 md:grid-cols-3">
+        {HOW_IT_WORKS.map((step, i) => (
+          <li key={step.title}>
+            <span className="font-heading text-2xl font-bold text-primary">{i + 1}</span>
+            <h2 className="mt-1 text-lead leading-snug font-bold">{step.title}</h2>
+            <p className="mt-1.5 text-body text-fg-muted text-pretty">{step.body}</p>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-panel bg-surface-2 p-6">
+        <p className="min-w-0 flex-1 basis-72 text-body">
+          Sign in with your DAU account and add your Codeforces handle. Your first set is ready within minutes.
+        </p>
+        <Button asChild size="lg">
+          <Link href="/login?next=/practice">Sign in</Link>
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
+function MyPractice({ userId }: { userId: number }) {
+  // Each part arrives on its own, so the problems do not wait for the slowest.
+  const [picks, setPicks] = useState<Loaded<PracticeSuggestionsResponseDto>>();
+  const [upsolves, setUpsolves] = useState<Loaded<MyUpsolvesDto>>();
+  const [topics, setTopics] = useState<Loaded<TopicStrengthResponse>>();
+  const [skipping, setSkipping] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      setLoading(false);
-      return;
-    }
-
     let ignore = false;
-    const topicPromise = currentUser?.id
-      ? statsService.getTopics(currentUser.id).catch((err) => {
-          console.error("Failed to load topic strength:", err);
-          return null;
-        })
-      : Promise.resolve(null);
-
-    Promise.all([
-      practiceService.getSuggestions().catch((err) => {
-        console.error("Failed to load practice suggestions:", err);
-        return null;
-      }),
-      contestService.getMyUpsolves().catch((err) => {
-        console.error("Failed to load pending upsolves:", err);
-        return null;
-      }),
-      topicPromise,
-    ])
-      .then(([sugRes, upsolveRes, topicRes]) => {
-        if (!ignore) {
-          setSuggestions(sugRes);
-          setMyUpsolves(upsolveRes);
-          setTopicStrength(topicRes);
-        }
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
+    logged("practice suggestions", practiceService.getSuggestions()).then((r) => !ignore && setPicks(r));
+    logged("pending upsolves", contestService.getMyUpsolves()).then((r) => !ignore && setUpsolves(r));
+    logged("topic strength", statsService.getTopics(userId)).then((r) => !ignore && setTopics(r));
     return () => {
       ignore = true;
     };
-  }, [isAuthenticated, currentUser?.id]);
+  }, [userId]);
 
-  const handleSkip = async (problemId: number) => {
-    setSkippingId(problemId);
+  const skip = async (problemId: number) => {
+    setSkipping(problemId);
     try {
       await practiceService.skipProblem(problemId);
       // Skips cover both lists: remove it from whichever showed it.
-      setSuggestions((prev) =>
-        prev
-          ? {
-              ...prev,
-              suggestions: prev.suggestions.filter((p) => (p.problemId ?? p.id) !== problemId),
-              tryAgain: prev.tryAgain?.filter((p) => p.problemId !== problemId),
-            }
-          : null
+      setPicks(
+        (prev) =>
+          prev && {
+            ...prev,
+            suggestions: prev.suggestions.filter((p) => (p.problemId ?? p.id) !== problemId),
+            tryAgain: prev.tryAgain?.filter((p) => p.problemId !== problemId),
+          }
       );
+      toast.success("It will not be suggested again.");
     } catch (err) {
-      console.error("Failed to skip problem:", err);
-      alert(`Failed to skip problem: ${apiErrorMessage(err, "Please try again.")}`);
+      toast.error(`Could not hide that problem. ${apiErrorMessage(err, "Try again.")}`);
     } finally {
-      setSkippingId(null);
+      setSkipping(null);
     }
   };
 
-  const noHandle = suggestions?.reason === "NO_CODEFORCES_HANDLE";
-  const tryAgain = suggestions?.tryAgain ?? [];
+  if (picks === undefined) {
+    return (
+      <Section>
+        <p role="status" className="sr-only">
+          Picking today&apos;s problems
+        </p>
+        <Skeleton className="h-28 rounded-panel" />
+        <Skeleton className="mt-10 h-96" />
+      </Section>
+    );
+  }
+
+  if (picks?.reason === "NO_CODEFORCES_HANDLE") {
+    return (
+      <Section>
+        <Notice
+          title="Add your Codeforces handle first"
+          action={
+            <Button asChild>
+              <Link href="/profile">Edit profile</Link>
+            </Button>
+          }
+        >
+          Your problems are picked from what you have solved there. The first set appears after the first sync, usually
+          within minutes.
+        </Notice>
+      </Section>
+    );
+  }
+
+  const tryAgain = picks?.tryAgain ?? [];
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8 space-y-12">
-      {/* Header */}
-      <div className="space-y-3">
-        <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-mono uppercase tracking-caps text-primary">
-          <Sparkles className="size-3.5" aria-hidden />
-          Smart practice · New
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
-          Practice picked for you
-        </h1>
-        <p className="text-sm text-fg-muted max-w-2xl">
-          Problems chosen from your own Codeforces history: in the topics you&apos;re weakest at, at a
-          difficulty you can just about manage, plus the ones you tried and haven&apos;t cracked yet. A
-          new mix every day.
-        </p>
-      </div>
+    <Section className="space-y-16">
+      {picks && <Level picks={picks} topics={topics ?? null} />}
 
-      {/* How it works: shown to everyone, so a visitor knows what signing in gets them. */}
-      <ol className="grid gap-3 sm:grid-cols-3">
-        {HOW_IT_WORKS.map((step, i) => {
-          const Icon = step.icon;
-          return (
-            <li
-              key={step.title}
-              className="flex gap-3 rounded-2xl border border-foreground/10 bg-card/70 p-4 backdrop-blur-md"
-            >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-                <Icon className="size-4.5" aria-hidden />
-              </span>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  <span className="mr-1.5 font-mono text-xs text-primary">{i + 1}.</span>
-                  {step.title}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-fg-muted">{step.body}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <section>
+        <Heading title="Today's problems" />
+        {picks === null ? (
+          <Notice tone="error" title="Could not load your problems">
+            Refresh the page to try again.
+          </Notice>
+        ) : picks.suggestions.length === 0 ? (
+          <Notice title="Nothing to suggest right now">Keep solving, or check back after the next sync.</Notice>
+        ) : (
+          <ul className="border-t border-hairline">
+            {picks.suggestions.map((problem) => (
+              <Suggestion
+                key={problem.problemKey}
+                problem={problem}
+                skipping={skipping === (problem.problemId ?? problem.id)}
+                onSkip={skip}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
 
-      {!isAuthenticated ? (
-        <div className="rounded-3xl border border-foreground/10 bg-card/80 p-8 md:p-12 text-center backdrop-blur-md shadow-2xl space-y-4">
-          <div className="inline-flex size-14 items-center justify-center rounded-2xl bg-primary/15 text-primary border border-primary/30">
-            <Target className="size-7" aria-hidden />
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Sign in to get your problems
-          </h2>
-          <p className="text-sm text-fg-muted max-w-md mx-auto">
-            Sign in with your DAU account and link your Codeforces handle. Your levels and today&apos;s
-            problems are ready after the first sync, usually within minutes.
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition-colors shadow-lg shadow-primary/20"
-            >
-              Sign In with DAU Account
-              <ArrowRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-        </div>
-      ) : loading ? (
-        <div className="rounded-2xl border border-foreground/10 bg-card/70 p-16 text-center font-mono text-xs text-fg-muted animate-pulse">
-          Estimating your levels and picking today&apos;s problems…
-        </div>
-      ) : noHandle ? (
-        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-6 text-center space-y-3">
-          <AlertCircle className="size-8 text-amber-600 dark:text-amber-400 mx-auto" aria-hidden />
-          <h2 className="font-semibold text-foreground text-base">Link your Codeforces handle</h2>
-          <p className="text-xs text-fg-muted max-w-md mx-auto">
-            Smart practice works from your Codeforces history. Add your handle on your profile and your
-            problems appear after the first sync.
-          </p>
-          <Link
-            href="/profile"
-            className="inline-flex items-center gap-1.5 text-xs font-mono text-amber-700 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
-          >
-            Edit Profile
-            <ArrowRight className="size-3" aria-hidden />
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-12">
-          {suggestions && <LevelSummary suggestions={suggestions} topics={topicStrength} />}
-
-          {/* Today's picks */}
-          <section className="space-y-5">
-            <div className="flex flex-col gap-2 border-b border-foreground/10 pb-4 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-                  <Sparkles className="size-4 text-amber-500" aria-hidden />
-                  Today&apos;s problems
-                </h2>
-                <p className="mt-1 text-xs text-fg-muted">
-                  Each shows why it was picked and your estimated chance of solving it.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 font-mono text-nano text-fg-subtle">
-                <Shuffle className="size-3" aria-hidden />
-                New mix every day
-              </span>
-            </div>
-
-            {!suggestions || suggestions.suggestions.length === 0 ? (
-              <div className="rounded-2xl border border-foreground/10 bg-card/70 p-12 text-center text-fg-muted font-mono text-xs">
-                No problems to suggest right now. Keep solving, or check back after the next sync.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {suggestions.suggestions.map((prob) => (
-                  <SuggestionCard
-                    key={prob.problemId ?? prob.problemKey}
-                    problem={prob}
-                    skipping={skippingId === (prob.problemId ?? prob.id)}
-                    onSkip={handleSkip}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* Try again */}
-          <section className="space-y-5">
-            <div className="border-b border-foreground/10 pb-4">
-              <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-                <RotateCcw className="size-4 text-rose-500" aria-hidden />
-                Try again
-              </h2>
-              <p className="mt-1 text-xs text-fg-muted">
-                Problems you submitted to on Codeforces and haven&apos;t solved yet. Going back to a problem
-                that beat you is one of the fastest ways to improve.
-              </p>
-            </div>
-            {tryAgain.length === 0 ? (
-              <div className="rounded-2xl border border-foreground/10 bg-card/70 p-8 text-center text-fg-muted font-mono text-xs">
-                Nothing to retry: every problem you&apos;ve attempted is solved. (Failed attempts appear here
-                after your next sync.)
-              </div>
-            ) : (
-              <ul className="space-y-2.5">
-                {tryAgain.map((prob) => (
-                  <TryAgainRow
-                    key={prob.problemId}
-                    problem={prob}
-                    skipping={skippingId === prob.problemId}
-                    onSkip={handleSkip}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* Topic levels */}
-          {topicStrength && topicStrength.reason == null && (
-            <section>
-              <TopicStrengthChart data={topicStrength} />
-            </section>
+      {picks && (
+        <section>
+          <Heading
+            title="Try again"
+            description="You have submitted to these on Codeforces and not solved them yet."
+          />
+          {tryAgain.length === 0 ? (
+            <p className="text-body text-fg-muted">Nothing to retry. Every problem you have attempted is solved.</p>
+          ) : (
+            <ul className="border-t border-hairline">
+              {tryAgain.map((problem) => (
+                <Retry key={problem.problemId} problem={problem} skipping={skipping === problem.problemId} onSkip={skip} />
+              ))}
+            </ul>
           )}
-
-          {/* Pending Upsolves Section */}
-          <section className="space-y-6 pt-6 border-t border-foreground/10">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                  <BookmarkCheck className="size-4 text-cyan-600 dark:text-cyan-400" aria-hidden />
-                  Pending Club Contest Upsolves
-                </h2>
-                <p className="text-xs text-fg-muted mt-1 font-mono">
-                  Problems from club contests you entered that you haven&apos;t solved yet.
-                </p>
-              </div>
-              {myUpsolves?.cfSyncedAt && (
-                <div className="text-nano font-mono text-fg-subtle flex items-center gap-1">
-                  <Clock className="size-3" aria-hidden />
-                  Synced: {serverDate(myUpsolves.cfSyncedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
-                </div>
-              )}
-            </div>
-
-            {!myUpsolves || myUpsolves.contests.length === 0 ? (
-              <div className="rounded-2xl border border-foreground/10 bg-card/70 p-12 text-center text-fg-muted font-mono text-xs">
-                No pending upsolves. You&apos;ve solved all attempted problems in club contests, or haven&apos;t participated in any yet!
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {myUpsolves.contests.map((c) => (
-                  <div
-                    key={c.clubContestId}
-                    className="rounded-2xl border border-foreground/10 bg-card/80 p-5 backdrop-blur-md space-y-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <Link
-                        href={`/contests/${c.clubContestId}`}
-                        className="text-base font-bold text-foreground hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors flex items-center gap-2"
-                      >
-                        {c.name}
-                        <ArrowRight className="size-3.5 text-fg-muted" aria-hidden />
-                      </Link>
-                      <span className="text-nano font-mono text-cyan-700 dark:text-cyan-400">
-                        {c.pending.length} pending
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {c.pending.map((p) => (
-                        <a
-                          key={p.index}
-                          href={p.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="group flex items-center justify-between p-3 rounded-xl border border-foreground/5 bg-foreground/[0.02] hover:bg-foreground/[0.04] hover:border-cyan-500/30 transition-all"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="size-6 rounded-md bg-foreground/5 flex items-center justify-center font-mono font-bold text-xs text-foreground shrink-0">
-                              {p.index}
-                            </span>
-                            <span className="text-xs font-medium text-fg-muted group-hover:text-foreground truncate">
-                              {p.name}
-                            </span>
-                          </div>
-                          {p.rating && (
-                            <span className="text-[10px] font-mono text-amber-700 dark:text-amber-300 ml-2 shrink-0">
-                              ★{p.rating}
-                            </span>
-                          )}
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
+        </section>
       )}
+
+      <section>
+        <Heading
+          title="Left over from club contests"
+          description={
+            upsolves?.cfSyncedAt
+              ? `Problems you have not solved from contests you entered. Checked ${formatServerTimestamp(upsolves.cfSyncedAt)}.`
+              : "Problems you have not solved from contests you entered."
+          }
+        />
+        {upsolves === undefined ? (
+          <Skeleton className="h-24" />
+        ) : upsolves === null ? (
+          <p className="text-body text-fg-muted">Could not load these. Refresh to try again.</p>
+        ) : upsolves.contests.length === 0 ? (
+          <p className="text-body text-fg-muted">Nothing left over.</p>
+        ) : (
+          <div className="space-y-8">
+            {upsolves.contests.map((contest) => (
+              <div key={contest.clubContestId}>
+                <h3 className="text-body font-bold">
+                  <Link href={`/contests/${contest.clubContestId}`} className="underline-offset-4 hover:underline">
+                    {contest.name}
+                  </Link>
+                </h3>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {contest.pending.map((problem) => (
+                    <li key={problem.index}>
+                      <a
+                        href={problem.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 rounded-control border border-border px-3 py-2.5 text-sm transition-colors hover:border-hairline-strong hover:bg-surface-2"
+                      >
+                        <span className="font-bold">{problem.index}</span>
+                        <span className="min-w-0 flex-1 truncate">{problem.name}</span>
+                        <Difficulty rating={problem.rating} />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {topics && topics.reason == null && <TopicStrengthChart data={topics} />}
+    </Section>
+  );
+}
+
+function Heading({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="mb-5">
+      <h2 className="font-heading text-2xl font-bold tracking-[-0.015em]">{title}</h2>
+      {description && <p className="mt-1 text-body text-fg-muted text-pretty">{description}</p>}
     </div>
   );
 }
 
 /** The member's overall level and focus topics: what today's problems are built around. */
-function LevelSummary({
-  suggestions,
-  topics,
-}: {
-  suggestions: PracticeSuggestionsResponseDto;
-  topics: TopicStrengthResponse | null;
-}) {
+function Level({ picks, topics }: { picks: PracticeSuggestionsResponseDto; topics: TopicStrengthResponse | null }) {
   const levelOf = (tag: string) => topics?.topics.find((t) => t.tag === tag)?.level ?? null;
   const ratedSolves = topics?.ratedSolves ?? null;
-
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-primary/20 bg-card/80 p-6 backdrop-blur-md md:p-8">
-      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-primary/10 blur-3xl" />
-      <div className="relative grid gap-6 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
+    <div className="grid gap-x-12 gap-y-5 rounded-panel bg-surface-2 p-6 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
+      <p>
+        <span className="block text-sm text-fg-muted">Your level</span>
+        <span className="font-heading text-5xl leading-none font-bold tabular-nums">{picks.overallLevel ?? "–"}</span>
+        <span className="mt-1.5 block text-meta text-fg-muted">on the Codeforces scale</span>
+      </p>
+      {picks.weakTags.length > 0 ? (
         <div>
-          <p className="font-mono text-nano uppercase tracking-caps text-fg-muted">Your level</p>
-          <p className="mt-1 font-mono text-5xl font-black tabular-nums tracking-tight text-foreground">
-            {suggestions.overallLevel ?? "—"}
-          </p>
-          <p className="mt-1 text-xs text-fg-muted">on the Codeforces rating scale</p>
+          <p className="text-body">Most of today&apos;s problems are in your weakest topics:</p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {picks.weakTags.map((tag) => (
+              <li key={tag} className="rounded-control bg-surface px-3 py-1.5 text-sm font-semibold">
+                {topicLabel(tag)}
+                {levelOf(tag) != null && <span className="ml-2 font-normal text-fg-muted tabular-nums">{levelOf(tag)}</span>}
+              </li>
+            ))}
+          </ul>
         </div>
-
-        <div className="space-y-3">
-          <p className="flex items-center gap-1.5 font-mono text-nano uppercase tracking-caps text-amber-700 dark:text-amber-400">
-            <Crosshair className="size-3.5" aria-hidden />
-            Focus topics
-          </p>
-          {suggestions.weakTags.length > 0 ? (
-            <>
-              <div className="flex flex-wrap gap-2">
-                {suggestions.weakTags.map((tag) => {
-                  const level = levelOf(tag);
-                  return (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-sm font-semibold text-foreground"
-                    >
-                      {topicLabel(tag)}
-                      {level != null && (
-                        <span className="font-mono text-xs font-bold text-amber-700 dark:text-amber-400">≈ {level}</span>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-fg-muted">
-                Your lowest topics among those that come up often at your level. Most of today&apos;s
-                problems build these.
-              </p>
-            </>
-          ) : (
-            <p className="text-sm text-fg-muted">
-              {ratedSolves != null && ratedSolves < MIN_SOLVES_FOR_FOCUS
-                ? `Focus topics unlock at ${MIN_SOLVES_FOR_FOCUS} solved rated problems (you have ${ratedSolves}). Until then, today's problems match your overall level.`
-                : "Today's problems match your overall level."}
-            </p>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ChanceMeter({ chance }: { chance: number }) {
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between font-mono text-nano">
-        <span className="text-fg-muted">Estimated chance</span>
-        <span className="font-bold text-foreground">~{chance}%</span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/5">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-500"
-          style={{ width: `${Math.min(100, Math.max(4, chance))}%` }}
-        />
-      </div>
+      ) : (
+        <p className="max-w-[60ch] text-body text-pretty">
+          {ratedSolves != null && ratedSolves < MIN_SOLVES_FOR_FOCUS
+            ? `Today's problems match your overall level. Once you have solved ${MIN_SOLVES_FOR_FOCUS} rated problems (you have ${ratedSolves}), they start to target your weakest topics.`
+            : "Today's problems match your overall level."}
+        </p>
+      )}
     </div>
   );
 }
 
-function SuggestionCard({
+function Difficulty({ rating }: { rating?: number | null }) {
+  if (!rating) return <span className="text-sm text-fg-muted">Unrated</span>;
+  return (
+    <span className="text-sm font-semibold tabular-nums" style={{ color: rankColor(ratingToRank(rating)) }}>
+      {rating}
+    </span>
+  );
+}
+
+function Suggestion({
   problem,
   skipping,
   onSkip,
@@ -458,88 +314,18 @@ function SuggestionCard({
   skipping: boolean;
   onSkip: (problemId: number) => void;
 }) {
-  const pid = problem.problemId ?? problem.id ?? 0;
+  const id = problem.problemId ?? problem.id;
   const reason = problem.focusTag
-    ? `Builds ${topicLabel(problem.focusTag)}, one of your focus topics (your level there ≈ ${problem.focusLevel}).`
-    : problem.focusLevel != null
-      ? `Matches your overall level (≈ ${problem.focusLevel}).`
-      : null;
-
+    ? `To build ${topicLabel(problem.focusTag)}, where your level is ${problem.focusLevel}`
+    : "At your overall level";
   return (
-    <div className="group flex flex-col justify-between rounded-2xl border border-foreground/10 bg-card/80 p-5 shadow-lg backdrop-blur-md transition-all hover:border-foreground/20">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          {problem.focusTag ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-nano font-semibold uppercase tracking-caps text-amber-700 dark:text-amber-400">
-              <Crosshair className="size-3" aria-hidden />
-              {topicLabel(problem.focusTag)}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-mono text-nano font-semibold uppercase tracking-caps text-primary">
-              <Gauge className="size-3" aria-hidden />
-              Your level
-            </span>
-          )}
-          <span className="flex items-center gap-1.5">
-            <span className="rounded-md border border-foreground/10 bg-foreground/5 px-2 py-0.5 font-mono text-nano font-bold text-foreground">
-              {problem.problemKey}
-            </span>
-            {problem.rating && (
-              <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-mono text-nano font-bold text-amber-700 dark:text-amber-300">
-                ★ {problem.rating}
-              </span>
-            )}
-          </span>
-        </div>
-
-        <div>
-          <h3 className="line-clamp-1 text-base font-bold text-foreground transition-colors group-hover:text-primary">
-            {problem.name}
-          </h3>
-          {reason && <p className="mt-1 text-xs leading-relaxed text-fg-muted">{reason}</p>}
-          <div className="mt-2 flex flex-wrap gap-1">
-            {problem.tags
-              .filter((t) => !t.startsWith("*"))
-              .slice(0, 4)
-              .map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded border border-foreground/5 bg-foreground/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-fg-subtle"
-                >
-                  {tag}
-                </span>
-              ))}
-          </div>
-        </div>
-
-        {problem.chance != null && <ChanceMeter chance={problem.chance} />}
-      </div>
-
-      <div className="mt-5 flex items-center justify-between gap-2 border-t border-foreground/5 pt-3">
-        <button
-          type="button"
-          onClick={() => onSkip(pid)}
-          disabled={skipping}
-          className="inline-flex items-center gap-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-rose-500 disabled:opacity-50"
-        >
-          <FastForward className="size-3.5" aria-hidden />
-          {skipping ? "Skipping..." : "Don't show again"}
-        </button>
-        <a
-          href={problem.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 font-mono text-xs font-semibold text-primary shadow-xs transition-all hover:bg-primary/20"
-        >
-          Solve on CF
-          <ExternalLink className="size-3.5" aria-hidden />
-        </a>
-      </div>
-    </div>
+    <ProblemRow problem={problem} chance={problem.chance} action="Solve" skipping={skipping} onSkip={id ? () => onSkip(id) : undefined}>
+      {reason}
+    </ProblemRow>
   );
 }
 
-function TryAgainRow({
+function Retry({
   problem,
   skipping,
   onSkip,
@@ -549,45 +335,63 @@ function TryAgainRow({
   onSkip: (problemId: number) => void;
 }) {
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-foreground/10 bg-card/80 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 space-y-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-mono text-nano font-semibold text-rose-700 dark:text-rose-400">
-            {verdictLabel(problem.lastVerdict)}
-          </span>
-          <span className="font-mono text-nano text-fg-subtle">{timeAgo(serverDate(problem.lastAttemptAt))}</span>
-        </div>
-        <p className="truncate text-sm font-semibold text-foreground">
-          <span className="mr-2 font-mono text-xs text-fg-muted">{problem.problemKey}</span>
+    <ProblemRow problem={problem} chance={problem.chance} action="Retry" skipping={skipping} onSkip={() => onSkip(problem.problemId)}>
+      <Pill tone="bad" className="mr-2">
+        {verdictLabel(problem.lastVerdict)}
+      </Pill>
+      {timeAgo(serverDate(problem.lastAttemptAt))}
+    </ProblemRow>
+  );
+}
+
+function ProblemRow({
+  problem,
+  chance,
+  action,
+  skipping,
+  onSkip,
+  children,
+}: {
+  problem: { problemKey: string; name: string; rating: number | null; url: string };
+  chance?: number | null;
+  action: string;
+  skipping: boolean;
+  onSkip?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="grid items-center gap-x-6 gap-y-3 border-b border-hairline py-4 md:grid-cols-[minmax(0,1fr)_9rem_auto]">
+      <div className="min-w-0">
+        <h3 className="flex flex-wrap items-baseline gap-x-2.5 text-body font-bold">
           {problem.name}
-        </p>
-        <p className="font-mono text-nano text-fg-muted">
-          {problem.rating ? `★ ${problem.rating}` : "Unrated"}
-          {problem.chance != null && ` · ~${problem.chance}% chance for you now`}
-        </p>
+          <span className="text-sm font-normal text-fg-muted">{problem.problemKey}</span>
+          <Difficulty rating={problem.rating} />
+        </h3>
+        <div className="mt-0.5 text-sm text-fg-muted">{children}</div>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <button
-          type="button"
-          onClick={() => onSkip(problem.problemId)}
-          disabled={skipping}
-          className="inline-flex items-center gap-1 font-mono text-[11px] text-fg-subtle transition-colors hover:text-rose-500 disabled:opacity-50"
-        >
-          <FastForward className="size-3.5" aria-hidden />
-          {skipping ? "Skipping..." : "Don't show again"}
-        </button>
-        <a
-          href={problem.url}
-          target="_blank"
-          rel="noreferrer"
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-semibold shadow-xs transition-all",
-            "border-rose-500/30 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
-          )}
-        >
-          Retry on CF
-          <ExternalLink className="size-3.5" aria-hidden />
-        </a>
+      {chance != null ? (
+        <div>
+          <p className="text-meta text-fg-muted tabular-nums">{chance}% chance for you</p>
+          <div className="mt-1.5 h-1.5 rounded-full bg-surface-3" aria-hidden>
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(4, chance))}%` }} />
+          </div>
+        </div>
+      ) : (
+        <span className="max-md:hidden" />
+      )}
+      <div className="flex items-center gap-1 md:justify-end">
+        <Button asChild variant="outline" size="sm" className="max-md:order-first">
+          <a href={problem.url} target="_blank" rel="noopener noreferrer">
+            {action}
+            <span className="sr-only"> {problem.name} on Codeforces</span>
+            <ExternalLink aria-hidden />
+          </a>
+        </Button>
+        {onSkip && (
+          <Button variant="ghost" size="sm" onClick={onSkip} disabled={skipping} aria-label={`Do not suggest ${problem.name} again`}>
+            {skipping ? "Hiding…" : "Hide"}
+          </Button>
+        )}
       </div>
     </li>
   );

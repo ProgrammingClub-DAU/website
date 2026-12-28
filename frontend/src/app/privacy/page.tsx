@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Eyebrow, PageTitle, Section } from "@/components/site/primitives";
+import { PageHeader, Section } from "@/components/site/primitives";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -24,21 +24,18 @@ const LAST_UPDATED = "18 September 2026";
 export default function PrivacyPage() {
   return (
     <>
-      <Section className="pt-10 pb-8 md:pt-14">
-        <Eyebrow>Privacy</Eyebrow>
-        <PageTitle className="max-w-[20ch]">Privacy policy.</PageTitle>
-        <p className="mt-6 max-w-[60ch] text-base leading-6 text-fg-muted text-pretty">
-          This website is run by the {site.fullName}, a student club at {site.university}. This
-          page explains what the site stores about you, who can see it, and how to have it
-          removed.
-        </p>
-        <p className="mt-3 font-mono text-label tracking-caps text-fg-subtle uppercase">
-          Last updated {LAST_UPDATED}
-        </p>
-      </Section>
+      <PageHeader
+        title="Privacy policy"
+        description={
+          <>
+            This website is run by the {site.fullName}, a student club at {site.university}. This page explains what the
+            site stores about you, who can see it, and how to have it removed. Last updated {LAST_UPDATED}.
+          </>
+        }
+      />
 
-      <Section className="pb-22">
-        <div className="max-w-[68ch] space-y-10 text-base leading-7 text-fg-muted [&_h2]:font-heading [&_h2]:text-xl [&_h2]:font-medium [&_h2]:tracking-[-0.01em] [&_h2]:text-foreground [&_li]:pl-1 [&_strong]:text-foreground [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+      <Section>
+        <div className="max-w-[68ch] space-y-10 text-base leading-7 text-fg-muted [&_h2]:font-heading [&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-[-0.01em] [&_h2]:text-foreground [&_li]:pl-1 [&_strong]:text-foreground [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
           <div>
             <h2>What we collect</h2>
             <p className="mt-3">
@@ -160,7 +157,7 @@ export default function PrivacyPage() {
               You can change or clear anything you added to your profile at any time. To have
               your account deleted, ask any member of the committee listed on the{" "}
               <Link href="/members" className="text-primary underline-offset-4 hover:underline">
-                Members page
+                Committee page
               </Link>
               . Deleting your account removes your profile and everything on it from the site.
             </p>

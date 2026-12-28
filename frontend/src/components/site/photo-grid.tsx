@@ -1,70 +1,74 @@
 "use client";
 
-/**
- * A grid of thumbnails that open in the lightbox.
- *
- * The one photo layout on the site's detail pages and under the gallery dome,
- * so every photo behaves the same: a tap opens it large, with its caption and,
- * where it helps, a link to where it belongs.
- */
-
-import { useState } from "react";
 import Image from "next/image";
+import { useState } from "react";
 
 import { PhotoLightbox, type LightboxPhoto } from "@/components/site/photo-lightbox";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+/**
+ * Photos as a mosaic: the first one large, the rest around it. Each opens in the
+ * viewer. Images are lazy and sized by the host, so a page of them stays light.
+ */
 export function PhotoGrid({
   photos,
+  initial,
   className,
-  showCaptions = true,
 }: {
   photos: LightboxPhoto[];
+  /** How many to show before "Show all". Everything, when not set. */
+  initial?: number;
   className?: string;
-  /** Captions under each thumbnail. Off for dense grids, where the lightbox shows them. */
-  showCaptions?: boolean;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-
+  const [expanded, setExpanded] = useState(false);
   if (photos.length === 0) return null;
+
+  const visible = initial && !expanded ? photos.slice(0, initial) : photos;
+  // A large first tile needs enough others to fill the space beside it.
+  const hasLead = visible.length >= 5;
+
+  // Whichever number of columns leaves no gap at the end.
+  const threeAcross = visible.length % 3 === 0;
+  const isAlone = visible.length === 1;
 
   return (
     <>
-      <ul className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4", className)}>
-        {photos.map((photo, i) => (
-          <li key={photo.id}>
-            <button
-              type="button"
-              onClick={() => setOpenIndex(i)}
-              className="group block w-full overflow-hidden rounded-panel border border-border bg-surface-2 text-left transition-all hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            >
-              <span className="relative block aspect-[4/3] w-full overflow-hidden bg-surface-3">
+      <ul className={cn("grid grid-cols-2 gap-1.5 sm:gap-2", threeAcross ? "md:grid-cols-3" : "md:grid-cols-4", className)}>
+        {visible.map((photo, i) => {
+          const isLead = hasLead && i === 0;
+          return (
+            <li key={photo.id} className={isLead ? "col-span-2 row-span-2" : isAlone ? "col-span-2" : undefined}>
+              <button
+                type="button"
+                onClick={() => setOpenIndex(i)}
+                aria-label={`Open photo ${i + 1} of ${photos.length}${photo.caption ? `: ${photo.caption}` : ""}`}
+                className={cn(
+                  "group relative block w-full overflow-hidden rounded-control bg-surface-2",
+                  isLead ? "aspect-[4/3] md:aspect-auto md:h-full" : "aspect-[4/3]"
+                )}
+              >
                 <Image
                   src={photo.imageUrl}
-                  alt={photo.caption ?? photo.title ?? ""}
+                  alt=""
                   fill
-                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  sizes={isLead || isAlone ? "(min-width: 768px) 50vw, 100vw" : "(min-width: 768px) 25vw, 50vw"}
+                  className="object-cover transition-opacity duration-150 group-hover:opacity-85"
                 />
-              </span>
-              {showCaptions && (photo.caption || photo.title) && (
-                <span className="block px-3 py-2">
-                  <span className="line-clamp-2 text-xs text-fg-muted">
-                    {photo.caption ?? photo.title}
-                  </span>
-                </span>
-              )}
-            </button>
-          </li>
-        ))}
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
-      <PhotoLightbox
-        photos={photos}
-        index={openIndex}
-        onIndexChange={setOpenIndex}
-        onClose={() => setOpenIndex(null)}
-      />
+      {visible.length < photos.length && (
+        <Button variant="outline" size="sm" className="mt-3" onClick={() => setExpanded(true)}>
+          Show all {photos.length} photos
+        </Button>
+      )}
+
+      <PhotoLightbox photos={photos} index={openIndex} onIndexChange={setOpenIndex} onClose={() => setOpenIndex(null)} />
     </>
   );
 }

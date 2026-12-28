@@ -1,510 +1,287 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import {
-  MessageSquare,
-  Send,
-  Reply,
-  Edit2,
-  Trash2,
-  CornerDownRight,
-  Loader2,
-} from "lucide-react";
-import { commentsService } from "@/lib/services/comments";
+import { useCallback, useEffect, useState } from "react";
+
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Textarea } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/notice";
+import { toast } from "@/components/ui/toast";
 import { apiErrorMessage } from "@/lib/api-error";
+import { commentsService } from "@/lib/services/comments";
+import { formatServerTimestamp } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import type { CommentDto } from "@/types/api";
-import { serverDate } from "@/lib/utils";
 
-interface CommentThreadProps {
-  postId: number | string;
-}
+/** The server takes one comment every 20 seconds from each member. */
+const COOLDOWN_SECONDS = 20;
 
-export function CommentThread({ postId }: CommentThreadProps) {
-  const { isAuthenticated } = useAuthStore();
-  const [comments, setComments] = useState<CommentDto[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Forms State
-  const [newComment, setNewComment] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [replyingToId, setReplyingToId] = useState<number | null>(null);
-  const [replyText, setReplyText] = useState("");
-  const [isReplying, setIsReplying] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editText, setEditText] = useState("");
-  const [isEditing, setIsEditing] = useState(false);
+export function CommentThread({ postId }: { postId: number | string }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const [comments, setComments] = useState<CommentDto[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [replyingTo, setReplyingTo] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const loadComments = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
-      const res = await commentsService.list(postId);
-      setComments(res || []);
+      setComments((await commentsService.list(postId)) ?? []);
+      setFailed(false);
     } catch (err) {
       console.error("Failed to load comments:", err);
-    } finally {
-      setLoading(false);
+      setFailed(true);
     }
   }, [postId]);
 
   useEffect(() => {
-    loadComments();
-  }, [loadComments]);
+    load();
+  }, [load]);
 
-  // Rate limit countdown timer
   useEffect(() => {
     if (cooldown <= 0) return;
-    const timer = setInterval(() => {
-      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
+    const timer = window.setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
   }, [cooldown]);
 
-  const handlePostTopComment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim() || isSubmitting || cooldown > 0) return;
-
-    setIsSubmitting(true);
+  /** True when it was posted, so the form knows to clear itself. */
+  const post = async (body: string, parentId?: number) => {
     try {
-      await commentsService.create(postId, { body: newComment.trim() });
-      setNewComment("");
-      setCooldown(20); // 20s rate-limit
-      await loadComments();
+      await commentsService.create(postId, { body, parentId });
+      setCooldown(COOLDOWN_SECONDS);
+      setReplyingTo(null);
+      await load();
+      return true;
     } catch (err) {
-      console.error("Failed to post comment:", err);
-      alert(`Failed to post comment: ${apiErrorMessage(err, "Please try again.")}`);
-    } finally {
-      setIsSubmitting(false);
+      toast.error(`Could not post your comment. ${apiErrorMessage(err, "Try again.")}`);
+      return false;
     }
   };
 
-  const handlePostReply = async (parentId: number) => {
-    if (!replyText.trim() || isReplying || cooldown > 0) return;
-
-    setIsReplying(true);
+  const edit = async (id: number, body: string) => {
     try {
-      await commentsService.create(postId, { body: replyText.trim(), parentId });
-      setReplyText("");
-      setReplyingToId(null);
-      setCooldown(20);
-      await loadComments();
+      await commentsService.update(id, body);
+      await load();
+      return true;
     } catch (err) {
-      console.error("Failed to post reply:", err);
-      alert(`Failed to post reply: ${apiErrorMessage(err, "Please try again.")}`);
-    } finally {
-      setIsReplying(false);
+      toast.error(`Could not save the change. ${apiErrorMessage(err, "Comments can be edited for 15 minutes.")}`);
+      return false;
     }
   };
 
-  const handleSaveEdit = async (commentId: number) => {
-    if (!editText.trim() || isEditing) return;
-
-    setIsEditing(true);
+  const remove = async () => {
+    if (deleting === null) return;
+    setBusy(true);
     try {
-      await commentsService.update(commentId, editText.trim());
-      setEditingId(null);
-      setEditText("");
-      await loadComments();
+      await commentsService.remove(deleting);
+      await load();
     } catch (err) {
-      console.error("Failed to edit comment:", err);
-      alert("Edit window (15 minutes) may have expired.");
+      toast.error(`Could not delete the comment. ${apiErrorMessage(err, "Try again.")}`);
     } finally {
-      setIsEditing(false);
-    }
-  };
-
-  const handleDelete = async (commentId: number) => {
-    if (!window.confirm("Delete this comment?")) return;
-    try {
-      await commentsService.remove(commentId);
-      await loadComments();
-    } catch (err) {
-      console.error("Failed to delete comment:", err);
-      alert(`Failed to delete comment: ${apiErrorMessage(err, "Please try again.")}`);
+      setBusy(false);
+      setDeleting(null);
     }
   };
 
   return (
-    <div className="space-y-8 pt-8 border-t border-foreground/10">
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-          <MessageSquare className="size-5 text-primary" />
-          Discussion ({comments.length})
-        </h3>
+    <section className="mt-16 border-t border-hairline pt-8">
+      <h2 className="font-heading text-xl font-bold">
+        Comments{comments && comments.length > 0 && <span className="ml-2 font-normal text-fg-muted">{comments.length}</span>}
+      </h2>
+
+      <div className="mt-5">
+        {isAuthenticated ? (
+          <CommentForm label="Add a comment" action="Comment" cooldown={cooldown} onSubmit={(body) => post(body)} />
+        ) : (
+          <p className="text-body text-fg-muted">
+            <Link
+              href={`/login?next=${encodeURIComponent(typeof window === "undefined" ? "/blog" : window.location.pathname)}`}
+              suppressHydrationWarning
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Sign in
+            </Link>{" "}
+            to comment.
+          </p>
+        )}
       </div>
 
-      {/* New Top-Level Comment Form */}
-      {isAuthenticated ? (
-        <form onSubmit={handlePostTopComment} className="space-y-3">
-          <div className="rounded-2xl border border-foreground/10 bg-card/80 p-4 backdrop-blur-md">
-            <textarea
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
-              placeholder="Join the discussion... (Markdown supported)"
-              rows={3}
-              className="w-full bg-transparent text-sm text-foreground placeholder:text-fg-subtle focus:outline-none resize-none"
-            />
-            <div className="flex items-center justify-between pt-3 border-t border-foreground/5">
-              <span className="text-nano font-mono text-fg-subtle">
-                {cooldown > 0 ? `Rate limit: wait ${cooldown}s` : "Plain text or Markdown"}
-              </span>
-              <button
-                type="submit"
-                disabled={!newComment.trim() || isSubmitting || cooldown > 0}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary-hover transition-colors shadow-xs disabled:opacity-50"
-              >
-                {isSubmitting ? (
-                  <Loader2 className="size-3.5 animate-spin" />
-                ) : (
-                  <Send className="size-3.5" />
-                )}
-                {isSubmitting ? "Posting..." : "Comment"}
-              </button>
-            </div>
-          </div>
-        </form>
+      {failed && !comments ? (
+        <p className="mt-6 text-sm text-fg-muted">
+          Could not load the comments.{" "}
+          <button type="button" onClick={load} className="font-semibold text-primary underline-offset-4 hover:underline">
+            Try again
+          </button>
+        </p>
+      ) : !comments ? (
+        <Skeleton className="mt-6 h-24" />
       ) : (
-        <div className="rounded-2xl border border-foreground/10 bg-foreground/[0.02] p-6 text-center text-xs text-fg-muted">
-          <Link href="/login" className="text-primary hover:underline font-semibold">
-            Sign in with your DAU account
-          </Link>{" "}
-          to post comments and join the discussion.
-        </div>
+        <ul className="mt-8 space-y-8">
+          {comments.map((comment) => (
+            <li key={comment.id}>
+              <Comment
+                comment={comment}
+                onReply={isAuthenticated ? () => setReplyingTo(replyingTo === comment.id ? null : comment.id) : undefined}
+                onEdit={edit}
+                onDelete={setDeleting}
+              />
+              {(comment.replies?.length || replyingTo === comment.id) && (
+                <ul className="mt-5 ml-4 space-y-5 border-l-2 border-hairline pl-5 sm:ml-5 sm:pl-8">
+                  {comment.replies?.map((reply) => (
+                    <li key={reply.id}>
+                      <Comment comment={reply} onEdit={edit} onDelete={setDeleting} />
+                    </li>
+                  ))}
+                  {replyingTo === comment.id && (
+                    <li>
+                      <CommentForm
+                        label={`Reply to ${comment.author.name}`}
+                        action="Reply"
+                        autoFocus
+                        cooldown={cooldown}
+                        onSubmit={(body) => post(body, comment.id)}
+                        onCancel={() => setReplyingTo(null)}
+                      />
+                    </li>
+                  )}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
 
-      {/* Comments List */}
-      {loading ? (
-        <div className="p-8 text-center font-mono text-xs text-fg-muted animate-pulse">
-          Loading comments...
-        </div>
-      ) : comments.length === 0 ? (
-        <div className="rounded-2xl border border-foreground/10 bg-card/50 p-8 text-center text-xs text-fg-muted font-mono">
-          No comments yet. Be the first to start the discussion!
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {comments.map((comment) => (
-            <CommentCard
-              key={comment.id}
-              comment={comment}
-              onReply={(parentId) => {
-                setReplyingToId(parentId);
-                setReplyText("");
-              }}
-              onStartEdit={(c) => {
-                setEditingId(c.id);
-                setEditText(c.body || "");
-              }}
-              onDelete={handleDelete}
-              replyingToId={replyingToId}
-              replyText={replyText}
-              setReplyText={setReplyText}
-              onPostReply={handlePostReply}
-              onCancelReply={() => setReplyingToId(null)}
-              isReplying={isReplying}
-              editingId={editingId}
-              editText={editText}
-              setEditText={setEditText}
-              onSaveEdit={handleSaveEdit}
-              onCancelEdit={() => setEditingId(null)}
-              isEditing={isEditing}
-              cooldown={cooldown}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete this comment?"
+        description="Its text is removed. Replies to it stay."
+        confirmLabel="Delete comment"
+        busy={busy}
+        onConfirm={remove}
+        onCancel={() => setDeleting(null)}
+      />
+    </section>
   );
 }
 
-interface CommentCardProps {
-  comment: CommentDto;
-  onReply: (id: number) => void;
-  onStartEdit: (c: CommentDto) => void;
-  onDelete: (id: number) => void;
-  replyingToId: number | null;
-  replyText: string;
-  setReplyText: (text: string) => void;
-  onPostReply: (parentId: number) => void;
-  onCancelReply: () => void;
-  isReplying: boolean;
-  editingId: number | null;
-  editText: string;
-  setEditText: (text: string) => void;
-  onSaveEdit: (id: number) => void;
-  onCancelEdit: () => void;
-  isEditing: boolean;
-  cooldown: number;
+function CommentForm({
+  label,
+  action,
+  initial = "",
+  cooldown = 0,
+  autoFocus,
+  onSubmit,
+  onCancel,
+}: {
+  label: string;
+  action: string;
+  initial?: string;
+  cooldown?: number;
+  autoFocus?: boolean;
+  onSubmit: (body: string) => Promise<boolean>;
+  onCancel?: () => void;
+}) {
+  const [text, setText] = useState(initial);
+  const [sending, setSending] = useState(false);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!text.trim() || sending || cooldown > 0) return;
+        setSending(true);
+        const done = await onSubmit(text.trim());
+        setSending(false);
+        if (done) setText("");
+      }}
+      className="space-y-2.5"
+    >
+      <Textarea aria-label={label} placeholder={label} autoFocus={autoFocus} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="flex items-center justify-end gap-2">
+        {cooldown > 0 && text.trim() && (
+          <span className="mr-auto text-meta text-fg-muted">You can post again in {cooldown} seconds.</span>
+        )}
+        {onCancel && (
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+        <Button type="submit" size="sm" disabled={!text.trim() || sending || cooldown > 0}>
+          {sending ? "Sending…" : action}
+        </Button>
+      </div>
+    </form>
+  );
 }
 
-function CommentCard({
+function Comment({
   comment,
   onReply,
-  onStartEdit,
+  onEdit,
   onDelete,
-  replyingToId,
-  replyText,
-  setReplyText,
-  onPostReply,
-  onCancelReply,
-  isReplying,
-  editingId,
-  editText,
-  setEditText,
-  onSaveEdit,
-  onCancelEdit,
-  isEditing,
-  cooldown,
-}: CommentCardProps) {
-  const isCurrentlyEditing = editingId === comment.id;
-  const isReplyingToThis = replyingToId === comment.id;
+}: {
+  comment: CommentDto;
+  onReply?: () => void;
+  onEdit: (id: number, body: string) => Promise<boolean>;
+  onDelete: (id: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (comment.deleted) return <p className="text-sm text-fg-muted italic">This comment was deleted.</p>;
 
   return (
-    <div className="space-y-4">
-      {/* Top Comment Body */}
-      <div className="rounded-2xl border border-foreground/10 bg-card/80 p-4 backdrop-blur-md space-y-3">
-        <div className="flex items-center justify-between">
-          <Link href={`/profile/${comment.author.id}`} className="flex items-center gap-2.5 group">
-            <div className="size-8 rounded-full overflow-hidden bg-surface-3 border border-foreground/10 shrink-0">
-              {comment.author.avatarUrl ? (
-                <Image
-                  src={comment.author.avatarUrl}
-                  alt={comment.author.name}
-                  width={32}
-                  height={32}
-                  className="size-full object-cover"
-                />
-              ) : (
-                <div className="size-full flex items-center justify-center text-[10px] font-bold text-fg-muted">
-                  {comment.author.name.slice(0, 2).toUpperCase()}
-                </div>
+    <div className="flex gap-3.5">
+      <Avatar src={comment.author.avatarUrl} name={comment.author.name} size={36} />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-baseline gap-x-2.5 text-sm">
+          <Link href={`/profile/${comment.author.id}`} className="font-bold underline-offset-4 hover:underline">
+            {comment.author.name}
+          </Link>
+          <span className="text-meta text-fg-muted">
+            {formatServerTimestamp(comment.createdAt, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+            {comment.editedAt && ", edited"}
+          </span>
+        </p>
+        {editing ? (
+          <div className="mt-2">
+            <CommentForm
+              label="Edit your comment"
+              action="Save"
+              initial={comment.body ?? ""}
+              autoFocus
+              onCancel={() => setEditing(false)}
+              onSubmit={async (body) => {
+                const done = await onEdit(comment.id, body);
+                if (done) setEditing(false);
+                return done;
+              }}
+            />
+          </div>
+        ) : (
+          <>
+            <p className="mt-0.5 text-body break-words whitespace-pre-wrap">{comment.body}</p>
+            <div className="mt-1 -ml-2 flex">
+              {onReply && (
+                <Button variant="ghost" size="xs" onClick={onReply}>
+                  Reply
+                </Button>
+              )}
+              {comment.canEdit && (
+                <Button variant="ghost" size="xs" onClick={() => setEditing(true)} title="Possible for 15 minutes after posting">
+                  Edit
+                </Button>
+              )}
+              {comment.canDelete && (
+                <Button variant="ghost" size="xs" onClick={() => onDelete(comment.id)}>
+                  Delete
+                </Button>
               )}
             </div>
-            <div>
-              <div className="font-semibold text-foreground group-hover:text-primary transition-colors text-xs">
-                {comment.author.name}
-              </div>
-              <div className="text-nano font-mono text-fg-muted">
-                {comment.author.codeforcesHandle ? `@${comment.author.codeforcesHandle}` : "Member"}
-              </div>
-            </div>
-          </Link>
-
-          <span className="text-nano font-mono text-fg-subtle">
-            {serverDate(comment.createdAt).toLocaleDateString("en-IN", {
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-            {comment.editedAt && " (edited)"}
-          </span>
-        </div>
-
-        {/* Content or Edit Form */}
-        {isCurrentlyEditing ? (
-          <div className="space-y-2 pt-1">
-            <textarea
-              value={editText}
-              onChange={(e) => setEditText(e.target.value)}
-              rows={3}
-              className="w-full rounded-xl border border-foreground/10 bg-surface-2 p-3 text-xs text-foreground focus:border-primary/50 focus:outline-none"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={onCancelEdit}
-                className="rounded-lg px-3 py-1 text-xs text-fg-muted hover:text-foreground"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => onSaveEdit(comment.id)}
-                disabled={isEditing || !editText.trim()}
-                className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-              >
-                {isEditing ? "Saving..." : "Save"}
-              </button>
-            </div>
-          </div>
-        ) : comment.deleted ? (
-          <p className="text-xs font-mono text-fg-subtle italic">[This comment has been deleted]</p>
-        ) : (
-          <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">{comment.body}</p>
-        )}
-
-        {/* Actions bar */}
-        {!comment.deleted && !isCurrentlyEditing && (
-          <div className="flex items-center gap-4 pt-2 border-t border-foreground/5 text-[11px] font-mono">
-            <button
-              type="button"
-              onClick={() => onReply(comment.id)}
-              className="text-fg-muted hover:text-primary transition-colors flex items-center gap-1"
-            >
-              <Reply className="size-3" />
-              Reply
-            </button>
-
-            {comment.canEdit && (
-              <button
-                type="button"
-                onClick={() => onStartEdit(comment)}
-                className="text-fg-muted hover:text-amber-400 transition-colors flex items-center gap-1"
-              >
-                <Edit2 className="size-3" />
-                Edit (15m window)
-              </button>
-            )}
-
-            {comment.canDelete && (
-              <button
-                type="button"
-                onClick={() => onDelete(comment.id)}
-                className="text-fg-muted hover:text-rose-400 transition-colors flex items-center gap-1"
-              >
-                <Trash2 className="size-3" />
-                Delete
-              </button>
-            )}
-          </div>
+          </>
         )}
       </div>
-
-      {/* Reply input box */}
-      {isReplyingToThis && (
-        <div className="ml-8 rounded-2xl border border-primary/30 bg-card/90 p-3 space-y-2">
-          <div className="flex items-center gap-1.5 text-nano font-mono text-primary">
-            <CornerDownRight className="size-3" />
-            Replying to {comment.author.name}
-          </div>
-          <textarea
-            value={replyText}
-            onChange={(e) => setReplyText(e.target.value)}
-            placeholder="Write your reply..."
-            rows={2}
-            className="w-full rounded-xl border border-foreground/10 bg-surface-2 p-2.5 text-xs text-foreground focus:border-primary/50 focus:outline-none"
-          />
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onCancelReply}
-              className="rounded-lg px-3 py-1 text-xs text-fg-muted hover:text-foreground"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => onPostReply(comment.id)}
-              disabled={isReplying || !replyText.trim() || cooldown > 0}
-              className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-            >
-              {isReplying ? "Replying..." : "Post Reply"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Nested Replies */}
-      {comment.replies && comment.replies.length > 0 && (
-        <div className="ml-6 sm:ml-8 pl-4 border-l-2 border-foreground/10 space-y-3">
-          {comment.replies.map((reply) => {
-            const isEditingReply = editingId === reply.id;
-            return (
-              <div
-                key={reply.id}
-                className="rounded-xl border border-foreground/5 bg-foreground/[0.02] p-3.5 space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <Link href={`/profile/${reply.author.id}`} className="flex items-center gap-2 group">
-                    <div className="size-6 rounded-full overflow-hidden bg-surface-3 border border-foreground/10 shrink-0">
-                      {reply.author.avatarUrl ? (
-                        <Image
-                          src={reply.author.avatarUrl}
-                          alt={reply.author.name}
-                          width={24}
-                          height={24}
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="size-full flex items-center justify-center text-[9px] font-bold text-fg-muted">
-                          {reply.author.name.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-semibold text-foreground group-hover:text-primary transition-colors text-xs">
-                      {reply.author.name}
-                    </span>
-                  </Link>
-                  <span className="text-[10px] font-mono text-fg-subtle">
-                    {serverDate(reply.createdAt).toLocaleDateString("en-IN", {
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </span>
-                </div>
-
-                {isEditingReply ? (
-                  <div className="space-y-2 pt-1">
-                    <textarea
-                      value={editText}
-                      onChange={(e) => setEditText(e.target.value)}
-                      rows={2}
-                      className="w-full rounded-lg border border-foreground/10 bg-surface-2 p-2 text-xs text-foreground focus:outline-none"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={onCancelEdit}
-                        className="text-xs text-fg-muted hover:text-foreground"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSaveEdit(reply.id)}
-                        disabled={isEditing || !editText.trim()}
-                        className="rounded bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground"
-                      >
-                        Save
-                      </button>
-                    </div>
-                  </div>
-                ) : reply.deleted ? (
-                  <p className="text-xs font-mono text-fg-subtle italic">[Deleted]</p>
-                ) : (
-                  <p className="text-xs text-foreground leading-relaxed whitespace-pre-wrap">{reply.body}</p>
-                )}
-
-                {!reply.deleted && !isEditingReply && (
-                  <div className="flex items-center gap-3 pt-1 text-[10px] font-mono">
-                    {reply.canEdit && (
-                      <button
-                        type="button"
-                        onClick={() => onStartEdit(reply)}
-                        className="text-fg-muted hover:text-amber-400"
-                      >
-                        Edit
-                      </button>
-                    )}
-                    {reply.canDelete && (
-                      <button
-                        type="button"
-                        onClick={() => onDelete(reply.id)}
-                        className="text-fg-muted hover:text-rose-400"
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

@@ -1,36 +1,10 @@
-"use client";
+import type { Metadata } from "next";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/auth";
+export const metadata: Metadata = {
+  title: "CP Bingo",
+  description: "Race friends to a line of solved Codeforces problems on a shared grid.",
+};
 
-export default function CompeteLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { isAuthenticated } = useAuthStore();
-  const router = useRouter();
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (isMounted && !isAuthenticated) {
-      router.replace("/login");
-    }
-  }, [isMounted, isAuthenticated, router]);
-
-  // Prevent flashing the compete UI before redirecting unauthenticated users
-  if (!isMounted || !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center text-fg-muted font-mono text-sm tracking-wider uppercase">
-        Checking authentication...
-      </div>
-    );
-  }
-
-  return <>{children}</>;
+export default function CompeteLayout({ children }: { children: React.ReactNode }) {
+  return children;
 }

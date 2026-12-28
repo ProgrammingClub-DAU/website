@@ -17,37 +17,37 @@ export function AwardBadge({ awardType, metricValue, platform, size = "md" }: Aw
       label: "Coder of the Week",
       icon: <Crown className={size === "sm" ? "size-3" : size === "lg" ? "size-5" : "size-4"} />,
       // Darker text in the light theme: the pale tints are unreadable on white.
-      bg: "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300",
+      bg: "bg-warn/15 border-warn/30 text-warn",
       valueSuffix: "pts",
     },
     MOST_SOLVED: {
       label: "Most Solved",
       icon: <Flame className={size === "sm" ? "size-3" : size === "lg" ? "size-5" : "size-4"} />,
-      bg: "bg-orange-500/15 border-orange-500/30 text-orange-700 dark:text-orange-400",
+      bg: "bg-warn/15 border-warn/30 text-warn",
       valueSuffix: "solves",
     },
     BIGGEST_RATING_JUMP: {
       label: "Biggest Rating Jump",
       icon: <Rocket className={size === "sm" ? "size-3" : size === "lg" ? "size-5" : "size-4"} />,
-      bg: "bg-cyan-500/15 border-cyan-500/30 text-cyan-700 dark:text-cyan-300",
+      bg: "bg-info/15 border-info/30 text-info",
       valueSuffix: platform ? `on ${platform === "CODEFORCES" ? "CF" : "LC"}` : "pts",
     },
   }[awardType] || {
     label: "Club Award",
     icon: <Award className="size-4" />,
-    bg: "bg-foreground/10 border-foreground/20 text-foreground",
+    bg: "bg-surface-2 border-border text-foreground",
     valueSuffix: "",
   };
 
   const sizeClasses = {
-    sm: "px-2 py-0.5 text-[10px] gap-1",
+    sm: "px-2 py-0.5 text-xs gap-1",
     md: "px-2.5 py-1 text-xs gap-1.5",
     lg: "px-3.5 py-1.5 text-sm gap-2",
   }[size];
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border font-mono font-semibold tracking-tight shadow-xs ${config.bg} ${sizeClasses}`}
+      className={`inline-flex items-center rounded-full border tabular-nums font-semibold tracking-tight ${config.bg} ${sizeClasses}`}
     >
       {config.icon}
       <span>{config.label}</span>

@@ -1,16 +1,16 @@
-/**
- * WelcomeForm Client Component
- * The one question a Google sign-in cannot answer, asked once, on first visit.
- */
-
 "use client";
+
+// The one question a Google sign-in cannot answer, asked once, on the first visit.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import axios from "axios";
-import { AuthBackdrop } from "@/components/site/auth-backdrop";
-import StarBorder from "@/components/site/star-border";
+import { PixelField } from "@/components/effects/pixel-field";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/notice";
 import { dashboardService } from "@/lib/services/dashboard";
 import { useAuthStore } from "@/store/auth";
 import { ACADEMIC_YEAR_LABELS, type AcademicYear, type Profile } from "@/types/api";
@@ -126,151 +126,93 @@ export default function WelcomeForm() {
     }
   };
 
+  const firstName = name.trim().split(" ")[0];
+
   return (
-    <div className="relative isolate flex min-h-[calc(100vh-3.5rem)] w-full flex-col items-center justify-center overflow-hidden px-6 py-14">
-      <AuthBackdrop className="absolute inset-0 -z-10 [mask-image:radial-gradient(60%_46%_at_50%_46%,rgb(0_0_0/0.35),#000_72%)]" />
+    <div className="relative flex min-h-[calc(100dvh-4rem)] flex-col items-center justify-center px-5 py-14">
+      <PixelField />
+      <div className="relative w-full max-w-lg rounded-panel border border-border bg-surface p-7 shadow-float sm:p-9">
+        <h1 className="font-heading text-3xl font-bold tracking-[-0.02em]">
+          {firstName ? `Welcome, ${firstName}` : "Welcome"}
+        </h1>
+        <p className="mt-2 text-body text-fg-muted">Check your name and pick your year. That is all we need.</p>
 
-      <div className="w-full max-w-md">
-        <div className="space-y-3 text-center">
-          <p className="text-halo font-mono text-label font-semibold tracking-[0.15em] text-primary uppercase">
-            ONE LAST THING
-          </p>
-          <h1 className="text-halo font-heading text-[clamp(1.75rem,4vw,2.25rem)] leading-[1.1] font-medium tracking-tight text-balance text-foreground">
-            {name.trim() ? `Welcome, ${name.trim().split(" ")[0]}.` : "Welcome."}
-          </h1>
-        </div>
+        {isLoading ? (
+          <div className="mt-8 space-y-6" role="status">
+            <span className="sr-only">Loading your account</span>
+            <Skeleton className="h-16" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-16" />
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+            <Field label="Your name" required hint="How you appear on the leaderboard.">
+              <Input
+                type="text"
+                required
+                autoComplete="name"
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
 
-        <div className="glass-panel mt-8 rounded-panel p-6 sm:p-8">
-          {isLoading ? (
-            <p className="py-8 text-center font-mono text-xs text-fg-muted">Loading your account...</p>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div>
-                <label htmlFor="welcome-name" className="mb-1 block text-xs font-medium text-fg-muted">
-                  Your name <span className="text-red-400">*</span>
-                </label>
-                <input
-                  id="welcome-name"
-                  type="text"
-                  required
-                  autoComplete="name"
-                  maxLength={100}
-                  placeholder="Ravi Patel"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none"
-                />
-                <p className="mt-1 text-nano text-fg-subtle">
-                  This is how you appear on the leaderboard and the members page.
-                </p>
-              </div>
-
-              <fieldset className="space-y-2">
-                <legend
-                  id="year-legend"
-                  className="font-mono text-micro tracking-caps-wide text-fg-subtle uppercase"
-                >
-                  YEAR OF STUDY <span className="text-red-400">*</span>
-                </legend>
-                <p className="text-xs text-fg-subtle">
-                  First-years get the beginner sessions; everyone else gets the contest track.
-                </p>
-
-                <div
-                  role="radiogroup"
-                  aria-labelledby="year-legend"
-                  className="grid gap-2 pt-1 sm:grid-cols-2"
-                >
-                  {YEAR_OPTIONS.map((option) => (
-                    <label key={option.value} className="cursor-pointer">
-                      <input
-                        type="radio"
-                        name="academicYear"
-                        value={option.value}
-                        checked={academicYear === option.value}
-                        onChange={() => setAcademicYear(option.value)}
-                        className="peer sr-only"
-                      />
-                      <span className="flex h-full flex-col gap-0.5 rounded-control border border-border bg-surface-2 px-3 py-2.5 text-xs text-fg-muted transition-colors hover:text-foreground peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
-                        <span className="font-medium">{option.label}</span>
-                        <span className="text-nano text-fg-subtle">{option.hint}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              {/* Optional here on purpose. A new member may not have a Codeforces
-                  account yet, and blocking their first sign-in on one would be a
-                  strange way to welcome them. The profile badge keeps asking. */}
-              <div className="space-y-4 border-t border-border pt-5">
-                <p className="font-mono text-micro tracking-caps-wide text-fg-subtle uppercase">
-                  WHILE YOU ARE HERE (OPTIONAL)
-                </p>
-
-                <div>
-                  <label
-                    htmlFor="welcome-cf"
-                    className="mb-1 block text-xs font-medium text-fg-muted"
-                  >
-                    Codeforces handle
+            <fieldset>
+              <legend className="text-sm font-medium">Year of study</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {YEAR_OPTIONS.map((option) => (
+                  <label key={option.value} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name="academicYear"
+                      value={option.value}
+                      checked={academicYear === option.value}
+                      onChange={() => setAcademicYear(option.value)}
+                      className="peer sr-only"
+                    />
+                    <span className="block h-full rounded-control border border-input px-3.5 py-3 transition-colors hover:border-hairline-strong peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                      <span className="block text-sm font-semibold">{option.label}</span>
+                      <span className="block text-meta text-fg-muted">{option.hint}</span>
+                    </span>
                   </label>
-                  <input
-                    id="welcome-cf"
-                    type="text"
-                    placeholder="tourist"
-                    value={codeforcesHandle}
-                    onChange={(e) => setCodeforcesHandle(e.target.value)}
-                    className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                  />
-                  <p className="mt-1 text-nano text-fg-subtle">
-                    Puts you on the club leaderboard. You can add it later.
-                  </p>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="welcome-phone"
-                    className="mb-1 block text-xs font-medium text-fg-muted"
-                  >
-                    Phone number
-                  </label>
-                  <input
-                    id="welcome-phone"
-                    type="tel"
-                    placeholder="+91 9876543210"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                  />
-                  <p className="mt-1 text-nano text-fg-subtle">
-                    How an organiser reaches you at an event.
-                  </p>
-                </div>
+                ))}
               </div>
+            </fieldset>
 
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-center font-mono text-xs text-destructive"
-                >
-                  {error}
-                </div>
-              )}
+            {/* Optional on purpose. A new member may not have a Codeforces account
+                yet, and should still get in. Their profile keeps asking. */}
+            <Field label="Codeforces handle" hint="Puts you on the leaderboard. You can add it later.">
+              <Input
+                type="text"
+                placeholder="tourist"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={codeforcesHandle}
+                onChange={(e) => setCodeforcesHandle(e.target.value)}
+              />
+            </Field>
 
-              <StarBorder
-                type="submit"
-                backgroundColor="var(--primary)"
-                textColor="var(--primary-foreground)"
-                disabled={isSaving}
-                className="w-full disabled:opacity-60"
-                innerClassName="h-10 w-full rounded-lg font-mono text-xs tracking-wider uppercase flex items-center justify-center"
-              >
-                {isSaving ? "Saving..." : "Get started"}
-              </StarBorder>
-            </form>
-          )}
-        </div>
+            <Field label="Phone number" hint="So an organiser can reach you about an event.">
+              <Input
+                type="tel"
+                autoComplete="tel"
+                placeholder="+91 98765 43210"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+              />
+            </Field>
+
+            {error && (
+              <p role="alert" className="rounded-control bg-bad/10 p-3 text-sm text-bad">
+                {error}
+              </p>
+            )}
+
+            <Button type="submit" disabled={isSaving || !profile} className="w-full">
+              {isSaving ? "Saving…" : "Save and continue"}
+            </Button>
+          </form>
+        )}
       </div>
     </div>
   );

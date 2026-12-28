@@ -1,143 +1,108 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 
-import { CF_RANKS, rankColor, type CfRankKey } from "@/lib/cf-ranks";
+import { rankColor, type CfRankKey } from "@/lib/cf-ranks";
 import { cn } from "@/lib/utils";
-import GradientText from "@/components/site/gradient-text";
 
-export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
+export function Section({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cn("container-page", className)}>{children}</section>;
+}
+
+/**
+ * How every page opens: its name, one line on what it is for, and the actions
+ * that belong to the whole page. The name matches the link that led here.
+ */
+export function PageHeader({
+  title,
+  description,
+  actions,
+  back,
+  children,
+  className,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  /** The page this one belongs to. */
+  back?: { href: string; label: string };
+  /** Tabs or filters, under the description. */
+  children?: ReactNode;
+  className?: string;
+}) {
   return (
-    <div
-      className={cn(
-        "font-mono text-meta tracking-caps-wide text-fg-muted uppercase",
-        className
+    <header className={cn("container-page pt-8 pb-8 md:pt-12", className)}>
+      {back && (
+        <Link
+          href={back.href}
+          className="mb-4 inline-flex items-center gap-1.5 rounded-control text-sm font-medium text-fg-muted transition-colors hover:text-foreground"
+        >
+          <ArrowRight className="size-4 rotate-180" aria-hidden />
+          {back.label}
+        </Link>
       )}
-    >
-      {children}
-    </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div className="min-w-0">
+          <h1 className="font-heading text-[clamp(2rem,4.5vw,3rem)] leading-[1.05] font-bold tracking-[-0.02em] text-balance">
+            {title}
+          </h1>
+          {description && (
+            <p className="mt-3 max-w-[62ch] text-body text-fg-muted text-pretty md:text-base">{description}</p>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {children && <div className="mt-6">{children}</div>}
+    </header>
   );
 }
 
 export function SectionHeader({
-  eyebrow,
   title,
+  description,
   action,
   className,
 }: {
-  eyebrow?: string;
   title: string;
+  description?: ReactNode;
   action?: { href: string; label: string };
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-end justify-between gap-4",
-        className
-      )}
-    >
-      <div>
-        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h2 className="mt-4 font-heading text-[clamp(1.625rem,3.4vw,2.25rem)] font-medium tracking-[-0.02em] text-balance">
+    <div className={cn("flex flex-wrap items-end justify-between gap-x-8 gap-y-3", className)}>
+      <div className="min-w-0">
+        <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-bold tracking-[-0.015em] text-balance">
           {title}
         </h2>
+        {description && <p className="mt-2 max-w-[60ch] text-body text-fg-muted text-pretty">{description}</p>}
       </div>
-      {action && (
-        <Link
-          href={action.href}
-          className="rounded-control py-1.5 font-mono text-meta tracking-caps text-primary uppercase transition-colors hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-        >
-          {action.label} →
-        </Link>
-      )}
+      {action && <TextLink href={action.href}>{action.label}</TextLink>}
     </div>
   );
 }
 
-/** The signature motif: a Codeforces rank color, used only as a small dot or ring. */
-export function RankDot({
-  rank,
-  size = 8,
-  ring = true,
-  className,
-}: {
-  rank: CfRankKey;
-  size?: number;
-  ring?: boolean;
-  className?: string;
-}) {
+/** A link that stands on its own, outside a sentence. */
+export function TextLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
-    <span
-      className={cn("block shrink-0 rounded-full", className)}
-      style={{
-        width: size,
-        height: size,
-        background: rankColor(rank),
-        boxShadow: ring ? `0 0 0 3px color-mix(in srgb, ${rankColor(rank)} 16%, transparent)` : undefined,
-      }}
-    />
-  );
-}
-
-export function RankLegend({ className }: { className?: string }) {
-  return (
-    <ul className={cn("flex flex-wrap gap-x-4 gap-y-2.5", className)}>
-      {CF_RANKS.map((r) => (
-        <li key={r.key} className="flex items-center gap-1.5">
-          <span
-            className="size-1.5 rounded-full"
-            style={{ background: r.color }}
-            aria-hidden
-          />
-          <span className="font-mono text-label tracking-caps text-fg-subtle uppercase">
-            {r.name}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function Section({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn("container-page", className)}>
-      {children}
-    </section>
-  );
-}
-
-export function EmptyState({ title, hint }: { title: string; hint: string }) {
-  return (
-    <div className="rounded-panel border border-dashed border-border px-4 py-14 text-center">
-      <p className="text-lead font-semibold">{title}</p>
-      <p className="mt-2 text-body text-fg-muted">{hint}</p>
-    </div>
-  );
-}
-
-/**
- * The heading every content page opens with.
- *
- * Eight pages repeated the same class string and would otherwise each need the
- * gradient applied by hand. Keeping it here means the treatment is one decision,
- * and the element stays a real `h1` — the gradient is applied to the text inside
- * it, never by replacing the heading.
- */
-export function PageTitle({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <h1
+    <Link
+      href={href}
       className={cn(
-        "mt-6 font-heading text-[clamp(2.125rem,5.4vw,3.5rem)] leading-[1.02] font-medium tracking-[-0.03em] text-balance",
+        "rounded-sm text-sm font-semibold text-primary underline-offset-4 hover:underline",
         className
       )}
     >
-      <GradientText>{children}</GradientText>
-    </h1>
+      {children}
+    </Link>
+  );
+}
+
+/** A Codeforces rank colour, as a small dot beside a name or rating. */
+export function RankDot({ rank, size = 8, className }: { rank: CfRankKey; size?: number; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("block shrink-0 rounded-full", className)}
+      style={{ width: size, height: size, background: rankColor(rank) }}
+    />
   );
 }

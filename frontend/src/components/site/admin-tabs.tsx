@@ -67,7 +67,7 @@ export function AdminTabs({ activeTab, onChange, className }: AdminTabsProps) {
             className={cn(
               "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-control px-4 py-2 text-sm font-medium transition-all",
               isActive
-                ? "bg-primary text-primary-foreground shadow-sm"
+                ? "bg-primary text-primary-foreground"
                 : "border border-border bg-surface-2 text-fg-muted hover:border-hairline-strong hover:text-foreground"
             )}
           >

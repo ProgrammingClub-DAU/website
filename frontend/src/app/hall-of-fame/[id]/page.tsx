@@ -7,12 +7,13 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft, CalendarDays, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
-import { Eyebrow, PageTitle, Section } from "@/components/site/primitives";
 import { PhotoGrid } from "@/components/site/photo-grid";
+import { PageHeader, Section } from "@/components/site/primitives";
+import { Button } from "@/components/ui/button";
 import { getPublicHallOfFameEntry } from "@/lib/public-data";
+import { formatDay } from "@/lib/utils";
 import type { HallOfFameEntry } from "@/types/api";
 
 export const dynamic = "force-dynamic";
@@ -23,17 +24,6 @@ async function loadEntry(id: string): Promise<HallOfFameEntry | null> {
   // Null only when the backend says there is no such entry; other failures go
   // to the error page instead of a false "not found".
   return getPublicHallOfFameEntry(numeric);
-}
-
-/** "2026-01-10" -> "10 January 2026", read from the string so no timezone moves it. */
-function formatLongDate(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
 }
 
 export async function generateMetadata({
@@ -53,73 +43,49 @@ export default async function HallOfFameEntryPage({ params }: { params: Promise<
   const entry = await loadEntry((await params).id);
   if (!entry) notFound();
 
-  const date = formatLongDate(entry.achievedOn);
+  const date = formatDay(entry.achievedOn);
 
   return (
     <>
-      <Section className="pt-10 pb-8 md:pt-14">
-        <Link
-          href="/hall-of-fame"
-          className="inline-flex items-center gap-1.5 font-mono text-micro tracking-caps-wide text-fg-muted uppercase transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" /> Hall of Fame
-        </Link>
-
-        <div className="mt-5">
-          <Eyebrow>Hall of fame</Eyebrow>
-          <PageTitle className="max-w-[24ch]">{entry.heading}</PageTitle>
-        </div>
-
-        {entry.subheading && (
-          <p className="mt-4 text-lg text-foreground text-pretty">{entry.subheading}</p>
-        )}
-
-        <p className="mt-4 inline-flex items-center gap-1.5 font-mono text-xs text-fg-muted">
-          <CalendarDays className="size-3.5 text-primary" />
-          {date}
-        </p>
-
-        {entry.details && (
-          <p className="mt-6 max-w-[64ch] text-base leading-7 whitespace-pre-line text-fg-muted text-pretty">
-            {entry.details}
-          </p>
-        )}
-
+      <PageHeader
+        back={{ href: "/hall-of-fame", label: "Hall of Fame" }}
+        title={entry.heading}
+        description={
+          <>
+            {entry.subheading && <span className="block font-medium text-foreground">{entry.subheading}</span>}
+            <span className="block">{date}</span>
+          </>
+        }
+      >
         {entry.links.length > 0 && (
-          <ul className="mt-6 flex flex-wrap gap-2">
+          <ul className="flex flex-wrap gap-2">
             {entry.links.map((link) => (
               <li key={link.url}>
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-primary"
-                >
-                  {link.label}
-                  <ExternalLink className="size-3" />
-                </a>
+                <Button asChild variant="outline" size="sm">
+                  <a href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.label} <ExternalLink aria-hidden />
+                  </a>
+                </Button>
               </li>
             ))}
           </ul>
         )}
-      </Section>
+      </PageHeader>
 
-      {entry.photos.length > 0 && (
-        <Section className="pb-22">
-          <h2 className="mb-4 font-mono text-xs font-bold tracking-caps-wide text-primary uppercase">
-            Photos
-          </h2>
-          <PhotoGrid
-            photos={entry.photos.map((photo) => ({
-              id: photo.id,
-              imageUrl: photo.imageUrl,
-              caption: photo.caption,
-              title: entry.heading,
-              meta: date,
-            }))}
-          />
-        </Section>
-      )}
+      <Section className="space-y-10">
+        {entry.details && (
+          <p className="max-w-[68ch] text-base leading-7 whitespace-pre-line text-pretty">{entry.details}</p>
+        )}
+        <PhotoGrid
+          photos={entry.photos.map((photo) => ({
+            id: photo.id,
+            imageUrl: photo.imageUrl,
+            caption: photo.caption,
+            title: entry.heading,
+            meta: date,
+          }))}
+        />
+      </Section>
     </>
   );
 }

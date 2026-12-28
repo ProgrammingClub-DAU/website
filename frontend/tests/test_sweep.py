@@ -1,43 +1,47 @@
-from playwright.sync_api import sync_playwright
+"""Every public page: no errors, nothing wider than the screen, one heading."""
 
-ROUTES = ["/", "/about", "/events", "/hall-of-fame", "/gallery", "/blog",
-          "/members", "/leaderboard", "/login"]
-WIDTHS = [390, 1440, 1920, 2560]
+import pytest
 
-def test_no_errors_or_overflow_in_either_theme():
+ROUTES = [
+    "/", "/about", "/blog", "/calendar", "/compare", "/compete", "/compete/help",
+    "/contests", "/events", "/gallery", "/gallery/batches", "/hall-of-fame",
+    "/leaderboard", "/members", "/practice", "/privacy", "/login",
+]
+
+LAYOUT = """() => ({
+    over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    headings: [...document.querySelectorAll('h1')].filter(h => h.innerText.trim()).length,
+    footers: document.querySelectorAll('footer').length,
+})"""
+
+NAMES = """() => [
+    ...[...document.querySelectorAll('img:not([alt])')].map(e => 'img without alt ' + e.src.slice(-60)),
+    ...[...document.querySelectorAll('a[href], button')]
+        .filter(e => !(e.innerText || e.textContent).trim() && !e.getAttribute('aria-label')
+            && !e.getAttribute('aria-labelledby') && !e.querySelector('img[alt]:not([alt=""])'))
+        .map(e => 'no name: ' + e.outerHTML.slice(0, 90)),
+    ...[...document.querySelectorAll('input:not([type=hidden]), select, textarea')]
+        .filter(e => !e.labels?.length && !e.getAttribute('aria-label'))
+        .map(e => 'no label: ' + e.outerHTML.slice(0, 90)),
+]"""
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_page_is_sound(open_page, route):
     problems = []
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        for theme in ["dark", "light"]:
-            for width in WIDTHS:
-                pg = b.new_page(viewport={"width": width, "height": 900})
-                errors = []
-                pg.on("pageerror", lambda e: errors.append(str(e)))
-                for route in ROUTES:
-                    pg.goto(f"http://localhost:3000{route}")
-                    pg.evaluate("(t)=>localStorage.setItem('theme',t)", theme)
-                    pg.reload(wait_until="networkidle")
-                    m = pg.evaluate("""() => ({
-                        s: document.documentElement.scrollWidth,
-                        c: document.documentElement.clientWidth,
-                        webgl: [...document.querySelectorAll('canvas')].filter(c => {
-                            try { return !!(c.getContext('webgl') || c.getContext('webgl2')); }
-                            catch (e) { return false; }
-                        }).length,
-                    })""")
-                    if m["s"] - m["c"] > 1:
-                        problems.append(f"{theme} {width}px {route}: overflows by {m['s'] - m['c']}px")
-                    # A per-route budget rather than a flat cap: the home page
-                    # runs Aurora and the particles drifting over it. The point
-                    # is that the number stays deliberate — test_canvas_backdrops
-                    # asserts the exact count per route.
-                    budget = 2 if route == "/" else 1
-                    if m["webgl"] > budget:
-                        problems.append(
-                            f"{theme} {width}px {route}: {m['webgl']} WebGL contexts, max {budget}"
-                        )
-                if errors:
-                    problems.append(f"{theme} {width}px: page errors {errors[:2]}")
-                pg.close()
-        b.close()
+    for theme, widths in (("dark", (360, 1440, 2560)), ("light", (390, 1440))):
+        page = open_page(route, width=widths[0], theme=theme, still=True)
+        for width in widths:
+            page.set_viewport_size({"width": width, "height": 900})
+            page.wait_for_timeout(300)
+            found = page.evaluate(LAYOUT)
+            where = f"{theme} {width}px"
+            if found["over"] > 1:
+                problems.append(f"{where}: {found['over']}px too wide")
+            if found["headings"] != 1:
+                problems.append(f"{where}: {found['headings']} h1 elements")
+            if found["footers"] != (0 if route == "/login" else 1):
+                problems.append(f"{where}: {found['footers']} footers")
+        problems += [f"{theme}: {name}" for name in page.evaluate(NAMES)]
+        problems += [f"{theme}: {error}" for error in page.errors]
     assert not problems, "\n".join(problems)

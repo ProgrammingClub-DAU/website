@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CF_RANKS, ratingToRank } from "@/lib/cf-ranks";
 import { lcRankColor, ratingToLcRank, lcRankName } from "@/lib/lc-ranks";
+import { platformName } from "@/lib/platform-names";
 import { cn, serverDate } from "@/lib/utils";
 import type { LeaderboardPlatform } from "@/types/api";
 
@@ -34,7 +35,7 @@ export interface RatingSeries {
 
 const PADDING = { top: 22, right: 20, bottom: 32, left: 48 };
 const HEIGHT = 320;
-const GRID_LINES = 5;
+const MAX_GRID_STEPS = 7;
 
 function rankName(rating: number, platform: LeaderboardPlatform = "CODEFORCES"): string {
   if (platform === "LEETCODE") return lcRankName(rating);
@@ -142,7 +143,7 @@ export function RatingGraph({
           platform,
           points: data,
           label: platform === "CODEFORCES" ? "Codeforces" : "LeetCode",
-          color: platform === "CODEFORCES" ? "var(--cf-expert)" : "#FFA116",
+          color: platform === "CODEFORCES" ? "var(--cf-expert)" : "var(--medal)",
         },
       ];
     }
@@ -170,8 +171,12 @@ export function RatingGraph({
 
     const tMin = Math.min(...allTimes);
     const tMax = Math.max(...allTimes);
-    const rMin = Math.min(...allRatings) - 100;
-    const rMax = Math.max(...allRatings) + 100;
+    // Whole steps, so the lines fall on ratings people know: 1200, 1400, 1600.
+    const low = Math.min(...allRatings);
+    const high = Math.max(...allRatings);
+    const step = [100, 200, 400, 500, 1000].find((s) => (high - low) / s <= MAX_GRID_STEPS) ?? 1000;
+    const rMin = Math.floor((low - 1) / step) * step;
+    const rMax = Math.ceil((high + 1) / step) * step;
 
     const spanT = tMax - tMin;
     const spanR = rMax - rMin;
@@ -197,9 +202,9 @@ export function RatingGraph({
       };
     });
 
-    const ticks = Array.from({ length: GRID_LINES }, (_, i) => {
-      const value = rMin + (spanR * i) / (GRID_LINES - 1);
-      return { value: Math.round(value), y: y(value) };
+    const ticks = Array.from({ length: spanR / step + 1 }, (_, i) => {
+      const value = rMin + step * i;
+      return { value, y: y(value) };
     });
 
     return { plottedSeries, ticks, tMin, tMax };
@@ -231,8 +236,8 @@ export function RatingGraph({
 
   if (activeSeries.length === 0) {
     return (
-      <div className="flex h-48 w-full items-center justify-center rounded-panel border border-dashed border-hairline text-label text-fg-muted font-mono">
-        No contest rating history recorded
+      <div className="flex h-48 w-full items-center justify-center rounded-panel border border-dashed border-hairline text-xs text-fg-muted tabular-nums">
+        No rated contests yet
       </div>
     );
   }
@@ -246,17 +251,17 @@ export function RatingGraph({
     <div ref={containerRef} className={cn("relative w-full", className)}>
       {/* ── Optional Multi-Series Legend ── */}
       {showLegend && activeSeries.length > 1 && (
-        <div className="mb-3 flex flex-wrap items-center gap-4 text-label font-mono">
+        <div className="mb-3 flex flex-wrap items-center gap-4 text-xs tabular-nums">
           {activeSeries.map((s) => (
-            <div key={s.platform} className="flex items-center gap-2">
+            <div key={s.label ?? s.platform} className="flex items-center gap-2">
               <span
                 className="size-2.5 rounded-full"
                 style={{
                   backgroundColor:
-                    s.color || (s.platform === "LEETCODE" ? "#FFA116" : "var(--cf-expert)"),
+                    s.color || (s.platform === "LEETCODE" ? "var(--medal)" : "var(--cf-expert)"),
                 }}
               />
-              <span className="text-fg-muted uppercase tracking-caps">
+              <span className="text-fg-muted">
                 {s.label || s.platform}
               </span>
             </div>
@@ -274,7 +279,7 @@ export function RatingGraph({
           onPointerMove={handleMove}
           onPointerLeave={() => setActiveItem(null)}
           onBlur={() => setActiveItem(null)}
-          className="touch-none rounded-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="touch-pan-y rounded-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {/* ── Background Grid & Value Labels ── */}
           {geometry.ticks.map((tick) => (
@@ -285,13 +290,12 @@ export function RatingGraph({
                 y1={tick.y}
                 y2={tick.y}
                 stroke="var(--hairline)"
-                strokeDasharray="4 6"
               />
               <text
                 x={PADDING.left - 10}
                 y={tick.y + 4}
                 textAnchor="end"
-                className="fill-fg-subtle font-mono text-micro"
+                className="fill-fg-subtle tabular-nums text-xs"
               >
                 {tick.value}
               </text>
@@ -301,17 +305,16 @@ export function RatingGraph({
           {/* ── Series Curve Paths ── */}
           {geometry.plottedSeries.map((s) => {
             const strokeColor =
-              s.color || (s.platform === "LEETCODE" ? "#FFA116" : "var(--cf-expert)");
+              s.color || (s.platform === "LEETCODE" ? "var(--medal)" : "var(--cf-expert)");
             return (
               <path
-                key={s.platform}
+                key={s.label ?? s.platform}
                 d={s.path}
                 fill="none"
                 stroke={strokeColor}
                 strokeWidth={2.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="transition-all duration-150"
               />
             );
           })}
@@ -336,7 +339,7 @@ export function RatingGraph({
               const ptColor =
                 s.platform === "CODEFORCES"
                   ? getPointColor(p.rating, "CODEFORCES")
-                  : s.color || "#FFA116";
+                  : s.color || "var(--medal)";
 
               return (
                 <circle
@@ -347,7 +350,6 @@ export function RatingGraph({
                   fill={ptColor}
                   stroke="var(--background)"
                   strokeWidth={2}
-                  className="transition-transform duration-100"
                 />
               );
             })
@@ -358,18 +360,19 @@ export function RatingGraph({
       {/* ── Floating Tooltip ── */}
       {activePoint && (
         <div
-          className="pointer-events-none absolute z-10 min-w-[160px] -translate-x-1/2 rounded-control border border-border bg-surface-elevated/95 p-2.5 shadow-xl backdrop-blur-md"
+          className="pointer-events-none absolute z-10 min-w-[160px] -translate-x-1/2 rounded-control border border-border bg-surface-3 p-2.5"
           style={{
             left: Math.min(Math.max(activePoint.x, 90), Math.max(90, width - 90)),
             top: Math.max(0, activePoint.y - 84),
           }}
         >
           <div className="flex items-center justify-between gap-2 border-b border-hairline pb-1">
-            <span className="font-mono text-nano text-fg-subtle uppercase tracking-caps">
-              {geometry?.plottedSeries[activeItem!.seriesIdx]?.platform}
+            <span className="text-xs font-semibold">
+              {geometry?.plottedSeries[activeItem!.seriesIdx]?.label ??
+                platformName(geometry?.plottedSeries[activeItem!.seriesIdx]?.platform)}
             </span>
-            <span className="font-mono text-nano text-fg-muted">
-              {serverDate(activePoint.date).toLocaleDateString("en-US", {
+            <span className="tabular-nums text-xs text-fg-muted">
+              {serverDate(activePoint.date).toLocaleDateString("en-IN", {
                 month: "short",
                 day: "numeric",
                 year: "numeric",
@@ -381,7 +384,7 @@ export function RatingGraph({
               {activePoint.rating}
             </span>
             <span
-              className="text-label font-mono font-medium"
+              className="text-xs tabular-nums font-medium"
               style={{
                 color: getPointColor(
                   activePoint.rating,
@@ -396,7 +399,7 @@ export function RatingGraph({
             </span>
           </div>
           {activePoint.contestName && (
-            <p className="mt-0.5 line-clamp-1 text-nano text-fg-muted">
+            <p className="mt-0.5 line-clamp-1 text-xs text-fg-muted">
               {activePoint.contestName}
             </p>
           )}
@@ -404,7 +407,9 @@ export function RatingGraph({
       )}
 
       {/* ── Hidden Accessibility Table for Screen Readers ── */}
-      <table className="sr-only">
+      {/* The wrapper is what is hidden: a table ignores the 1px height and stretched the page. */}
+      <div className="sr-only">
+      <table>
         <caption>Contest rating history table</caption>
         <thead>
           <tr>
@@ -427,6 +432,7 @@ export function RatingGraph({
           )}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

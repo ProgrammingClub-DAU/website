@@ -1,162 +1,81 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BellOff, CheckCircle2, AlertTriangle, Loader2, ArrowLeft, User } from "lucide-react";
-import { notificationsService, type UnsubscribeResult } from "@/lib/services/notifications";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
-function UnsubscribeContent() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/notice";
+import { apiErrorMessage } from "@/lib/api-error";
+import { notificationsService } from "@/lib/services/notifications";
 
-  const [loading, setLoading] = useState(true);
-  const [result, setResult] = useState<UnsubscribeResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
+const KINDS: Record<string, string> = {
+  EVENTS: "reminders the day before a club event",
+  CONTESTS: "the day's contests",
+};
+
+type State = { status: "working" } | { status: "done"; kind: string } | { status: "failed"; reason: string };
+
+function Unsubscribe() {
+  const token = useSearchParams().get("token");
+  const [state, setState] = useState<State>({ status: "working" });
 
   useEffect(() => {
     if (!token) {
-      setError("No unsubscribe token provided. Please check the link from your email.");
-      setLoading(false);
+      setState({ status: "failed", reason: "This link is incomplete. Open it from the email again." });
       return;
     }
-
-    let isMounted = true;
+    let ignore = false;
     notificationsService
       .unsubscribe(token)
-      .then((data) => {
-        if (isMounted) {
-          setResult(data);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (isMounted) {
-          const msg =
-            (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-            "This unsubscribe link is invalid, expired, or has already been used.";
-          setError(msg);
-        }
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
+      .then((data) => !ignore && setState({ status: "done", kind: data.kind }))
+      .catch(
+        (err) =>
+          !ignore &&
+          setState({ status: "failed", reason: apiErrorMessage(err, "This link has expired or has already been used.") })
+      );
     return () => {
-      isMounted = false;
+      ignore = true;
     };
   }, [token]);
 
-  const getKindLabel = (kind: string) => {
-    switch (kind.toUpperCase()) {
-      case "EVENTS":
-        return "Event Reminders (24-hour RSVP notifications)";
-      case "CONTESTS":
-        return "Weekly Contest Digests";
-      default:
-        return kind;
-    }
-  };
+  if (state.status === "working") {
+    return (
+      <div role="status">
+        <span className="sr-only">Unsubscribing you</span>
+        <Skeleton className="h-40" />
+      </div>
+    );
+  }
 
+  const done = state.status === "done";
   return (
-    <div className="relative mx-auto max-w-lg overflow-hidden rounded-2xl border border-foreground/10 bg-surface/80 p-8 shadow-2xl backdrop-blur-xl">
-      <div className="absolute -right-20 -top-20 size-48 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
-
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="rounded-full border border-primary/20 bg-primary/10 p-4">
-            <Loader2 className="size-8 animate-spin text-primary" />
-          </div>
-          <h2 className="mt-5 font-mono text-sm uppercase tracking-caps text-fg-muted">
-            Updating email preferences
-          </h2>
-          <p className="mt-2 text-xs text-fg-subtle">
-            Processing your unsubscribe request...
-          </p>
-        </div>
-      ) : error ? (
-        <div className="flex flex-col items-center text-center">
-          <div className="rounded-full border border-rose-500/30 bg-rose-500/10 p-4 text-rose-400">
-            <AlertTriangle className="size-8" />
-          </div>
-          <h1 className="mt-5 text-xl font-bold tracking-tight text-foreground">
-            Could Not Unsubscribe
-          </h1>
-          <p className="mt-2 text-sm text-fg-muted max-w-sm">{error}</p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 rounded-xl border border-foreground/10 bg-surface-2 px-4 py-2 text-xs font-semibold text-foreground hover:bg-surface-3 transition-colors"
-            >
-              <ArrowLeft className="size-3.5" /> Back to Home
-            </Link>
-            <Link
-              href="/profile"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition-colors shadow-md shadow-primary/20"
-            >
-              <User className="size-3.5" /> Notification Preferences
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col items-center text-center">
-          <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-400">
-            <CheckCircle2 className="size-8" />
-          </div>
-          <h1 className="mt-5 text-xl font-bold tracking-tight text-foreground">
-            Unsubscribed Successfully
-          </h1>
-
-          <div className="mt-3 rounded-xl border border-foreground/10 bg-surface-2/60 p-4 w-full text-left">
-            <div className="flex items-center gap-2 text-xs font-mono text-primary font-semibold">
-              <BellOff className="size-3.5" />
-              <span>Turned Off</span>
-            </div>
-            <p className="mt-1 text-sm font-medium text-foreground">
-              {result ? getKindLabel(result.kind) : "Email notifications"}
-            </p>
-            <p className="mt-2 text-micro text-fg-muted leading-relaxed">
-              You will no longer receive these emails at your registered DAU address.
-            </p>
-          </div>
-
-          <p className="mt-4 text-xs text-fg-subtle max-w-sm">
-            Changed your mind? You can re-enable email notifications anytime in your member profile settings.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 rounded-xl border border-foreground/10 bg-surface-2 px-4 py-2 text-xs font-semibold text-foreground hover:bg-surface-3 transition-colors"
-            >
-              <ArrowLeft className="size-3.5" /> Back to Home
-            </Link>
-            <Link
-              href="/profile"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition-colors shadow-md shadow-primary/20"
-            >
-              <User className="size-3.5" /> Manage in Profile
-            </Link>
-          </div>
-        </div>
-      )}
+    <div role="status">
+      <h1 className="font-heading text-3xl leading-tight font-bold tracking-[-0.02em]">
+        {done ? "You are unsubscribed" : "Could not unsubscribe you"}
+      </h1>
+      <p className="mt-3 text-body text-fg-muted text-pretty">
+        {done
+          ? `We will not email you ${KINDS[state.kind.toUpperCase()] ?? "these notifications"} any more. You can turn it back on in your profile.`
+          : `${state.reason} You can also turn emails off in your profile.`}
+      </p>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button asChild variant={done ? "outline" : "default"}>
+          <Link href="/profile">Open your profile</Link>
+        </Button>
+        <Button asChild variant="ghost">
+          <Link href="/">Home</Link>
+        </Button>
+      </div>
     </div>
   );
 }
 
 export default function UnsubscribePage() {
   return (
-    <div className="flex min-h-[calc(100vh-14rem)] items-center justify-center px-4 py-16">
-      <Suspense
-        fallback={
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-foreground/10 bg-surface p-8 text-center">
-            <Loader2 className="size-6 animate-spin text-primary" />
-            <span className="mt-3 font-mono text-xs text-fg-muted">Loading preferences...</span>
-          </div>
-        }
-      >
-        <UnsubscribeContent />
+    <div className="mx-auto max-w-lg px-5 py-24">
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <Unsubscribe />
       </Suspense>
     </div>
   );

@@ -37,6 +37,8 @@ export interface SolveEntry {
   problem: {
     contestId: number;
     index: string;
+    name?: string | null;
+    position?: number | null;
   };
   team: string;
   timestamp: string;

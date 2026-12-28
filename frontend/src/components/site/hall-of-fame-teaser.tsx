@@ -1,104 +1,63 @@
-/**
- * The latest Hall of Fame entries, as a row of cards.
- *
- * Shown on the home and about pages, which each carried an identical copy of
- * this markup reading from a hand-written file. It now fetches the real
- * entries itself, so both pages stay in step with what admins record.
- *
- * Renders nothing at all when there is nothing to show, or when the backend
- * cannot be reached. A "Hall of fame" heading over an empty row reads as a
- * broken page, and this section is a teaser, not the record -- the full page
- * says plainly when it cannot load.
- */
-
 import Image from "next/image";
 import Link from "next/link";
 
 import { Section, SectionHeader } from "@/components/site/primitives";
-import { hallOfFameService } from "@/lib/services/hall-of-fame";
+import { getPublicHallOfFame } from "@/lib/public-data";
+import { cn, formatDay } from "@/lib/utils";
 import type { HallOfFameEntry } from "@/types/api";
 
-const TEASER_COUNT = 4;
-
-/** "2026-01-10" -> "JAN 2026", read from the string so no timezone moves it. */
-function monthYear(isoDate: string): string {
-  const [y, m] = isoDate.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1))
-    .toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" })
-    .toUpperCase();
-}
-
-export async function HallOfFameTeaser({ title }: { title: string }) {
-  let entries: HallOfFameEntry[] = [];
+/**
+ * The latest Hall of Fame entries. Renders nothing when there are none or the
+ * backend cannot be reached; the full page is where that gets explained.
+ */
+export async function HallOfFameTeaser({ title = "Hall of Fame" }: { title?: string }) {
+  let entries: HallOfFameEntry[];
   try {
-    // Default timeout, not the long server-render one: these pages are
-    // regenerated in the background, and a teaser is not worth holding them for.
-    entries = (await hallOfFameService.list()).slice(0, TEASER_COUNT);
+    entries = (await getPublicHallOfFame()).slice(0, 3);
   } catch {
     return null;
   }
-
   if (entries.length === 0) return null;
 
+  // One entry gets the whole width; a lone card in a three-column row looks unfinished.
+  const alone = entries.length === 1;
+
   return (
-    <Section className="pb-16">
-      <SectionHeader
-        eyebrow="Hall of fame"
-        title={title}
-        action={{ href: "/hall-of-fame", label: "All years" }}
-      />
-      {/* Cards share the row rather than sitting at a fixed width, so one or
-          two entries do not look like content that failed to load. They still
-          scroll once there are enough to overflow. */}
-      <ul className="no-scrollbar mt-8 flex gap-4 overflow-x-auto pb-2">
-        {entries.map((entry) => {
-          const photo = entry.photos[0];
-          return (
-            <li
-              key={entry.id}
-              className="group relative min-w-64 max-w-80 flex-1 overflow-hidden rounded-panel border border-hairline bg-surface transition-all hover:-translate-y-0.5 hover:border-border hover:bg-surface-3 hover:shadow-panel"
-            >
-              <div className="flex items-start gap-4 p-5">
-                {/* Compact square thumbnail — no giant aspect-ratio block */}
-                {photo ? (
-                  <span className="relative block size-14 shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-2">
-                    <Image
-                      src={photo.imageUrl}
-                      alt=""
-                      fill
-                      sizes="56px"
-                      className="object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                  </span>
-                ) : (
-                  /* Placeholder icon when no photo */
-                  <span className="flex size-14 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface-2 text-2xl">
-                    🏆
-                  </span>
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <span className="font-mono text-label tracking-caps text-fg-subtle uppercase">
-                    {monthYear(entry.achievedOn)}
-                  </span>
-                  <p className="mt-1.5 text-sm font-semibold leading-[1.4] tracking-tight text-pretty">
-                    <Link href={`/hall-of-fame/${entry.id}`} className="after:absolute after:inset-0">
-                      {entry.heading}
-                    </Link>
-                  </p>
-                  {entry.subheading && (
-                    <p className="mt-1 line-clamp-2 text-xs leading-[1.5] text-fg-muted text-pretty">
-                      {entry.subheading}
-                    </p>
-                  )}
-                </div>
+    <Section className="pt-20">
+      <SectionHeader title={title} action={{ href: "/hall-of-fame", label: "See every entry" }} />
+      <ul className={cn("mt-7 grid gap-x-6 gap-y-9", !alone && "sm:grid-cols-2 lg:grid-cols-3")}>
+        {entries.map((entry) => (
+          <li
+            key={entry.id}
+            className={cn("group relative", alone && "grid items-center gap-x-12 gap-y-5 md:grid-cols-[1.2fr_1fr]")}
+          >
+            {entry.photos[0] && (
+              <div className={cn("relative aspect-[3/2] overflow-hidden rounded-panel bg-surface-2", !alone && "mb-4")}>
+                <Image
+                  src={entry.photos[0].imageUrl}
+                  alt=""
+                  fill
+                  sizes={alone ? "(min-width: 768px) 55vw, 100vw" : "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"}
+                  className="object-cover"
+                />
               </div>
-
-              {/* Subtle bottom strip that grows on hover */}
-              <div className="h-0.5 w-0 bg-primary transition-all duration-300 group-hover:w-full" aria-hidden />
-            </li>
-          );
-        })}
+            )}
+            <div>
+            <p className="text-meta text-fg-muted">{formatDay(entry.achievedOn, { month: "long", year: "numeric" })}</p>
+            <h3
+              className={cn(
+                "mt-1 leading-snug text-pretty group-hover:underline group-hover:underline-offset-4",
+                alone ? "font-heading text-2xl font-bold md:text-3xl" : "text-lead font-semibold"
+              )}
+            >
+              <Link href={`/hall-of-fame/${entry.id}`} className="after:absolute after:inset-0">
+                {entry.heading}
+              </Link>
+            </h3>
+            {entry.subheading && <p className="mt-1.5 line-clamp-2 text-sm text-fg-muted">{entry.subheading}</p>}
+            </div>
+          </li>
+        ))}
       </ul>
     </Section>
   );

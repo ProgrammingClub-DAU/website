@@ -9,7 +9,7 @@
  * Everything renders in `currentColor` by default. That is not only for theme
  * consistency — the real brand colours do not survive this site's dark ground.
  * CodeChef's brown (#5B4638) and AtCoder's black are all but invisible against
- * `--background` (#08090a). {@link PLATFORM_HEX} exposes the official colours for
+ * the dark `--background`. {@link PLATFORM_HEX} exposes the official colours for
  * the cases that genuinely need them, such as a chart series on a light plate.
  */
 

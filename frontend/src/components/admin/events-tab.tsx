@@ -5,7 +5,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { eventsService, type EventRequest } from "@/lib/services/events";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { openUploadWidget } from "@/lib/cloudinary";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { EVENT_TYPE_LABELS, type EventType, type Event } from "@/types/api";
@@ -312,7 +312,7 @@ export function EventsTab() {
             day: "numeric",
             year: "numeric",
           })}
-          <div className="text-fg-subtle text-micro">
+          <div className="text-fg-subtle text-xs">
             {new Date(e.eventDate).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
           </div>
         </div>
@@ -323,12 +323,12 @@ export function EventsTab() {
       header: "Status",
       render: (e) => {
         const colors = {
-          UPCOMING: "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
-          COMPLETED: "border-blue-500/40 bg-blue-500/10 text-blue-400",
-          CANCELLED: "border-red-500/40 bg-red-500/10 text-red-400",
+          UPCOMING: "border-ok/40 bg-ok/10 text-ok",
+          COMPLETED: "border-info/40 bg-info/10 text-info",
+          CANCELLED: "border-bad/40 bg-bad/10 text-bad",
         }[e.status] || "border-border bg-surface-2 text-fg-muted";
         return (
-          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-nano font-semibold uppercase ${colors}`}>
+          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${colors}`}>
             {e.status}
           </span>
         );
@@ -365,14 +365,14 @@ export function EventsTab() {
               <button
                 onClick={() => handleMarkCompleted(e.id)}
                 title="Mark as completed"
-                className="rounded-control p-1 text-fg-muted hover:text-blue-400"
+                className="rounded-control p-1 text-fg-muted hover:text-info"
               >
                 <CheckCircle2 className="size-4" />
               </button>
               <button
                 onClick={() => handleCancelEvent(e.id)}
                 title="Cancel event"
-                className="rounded-control p-1 text-fg-muted hover:text-red-400"
+                className="rounded-control p-1 text-fg-muted hover:text-bad"
               >
                 <XCircle className="size-4" />
               </button>
@@ -384,7 +384,7 @@ export function EventsTab() {
             <button
               onClick={() => handleReopenEvent(e)}
               title="Reopen event - puts it back to upcoming and unfreezes attendance"
-              className="rounded-control p-1 text-fg-muted hover:text-emerald-400"
+              className="rounded-control p-1 text-fg-muted hover:text-ok"
             >
               <RotateCcw className="size-4" />
             </button>
@@ -393,7 +393,7 @@ export function EventsTab() {
             onClick={() => openDelete(e)}
             title="Delete event permanently"
             aria-label={`Delete ${e.title}`}
-            className="rounded-control p-1 text-fg-muted hover:text-red-400"
+            className="rounded-control p-1 text-fg-muted hover:text-bad"
           >
             <Trash2 className="size-4" />
           </button>
@@ -408,8 +408,8 @@ export function EventsTab() {
         <div
           className={`flex items-center justify-between rounded-panel border p-3 text-xs ${
             statusMessage.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-              : "border-red-500/30 bg-red-500/10 text-red-400"
+              ? "border-ok/30 bg-ok/10 text-ok"
+              : "border-bad/30 bg-bad/10 text-bad"
           }`}
         >
           <span>{statusMessage.text}</span>
@@ -427,7 +427,7 @@ export function EventsTab() {
             setFormData(EMPTY_EVENT_FORM);
             setShowCreateModal(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
+          className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
         >
           <Plus className="size-4" />
           Create Event
@@ -450,9 +450,9 @@ export function EventsTab() {
         ) : (
           events.map((e) => {
             const statusColors = {
-              UPCOMING: "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
-              COMPLETED: "border-blue-500/40 bg-blue-500/10 text-blue-400",
-              CANCELLED: "border-red-500/40 bg-red-500/10 text-red-400",
+              UPCOMING: "border-ok/40 bg-ok/10 text-ok",
+              COMPLETED: "border-info/40 bg-info/10 text-info",
+              CANCELLED: "border-bad/40 bg-bad/10 text-bad",
             }[e.status] || "border-border bg-surface-2 text-fg-muted";
             
             return (
@@ -472,7 +472,7 @@ export function EventsTab() {
                     </div>
                   </div>
                   <div className="flex gap-1.5 flex-col items-end">
-                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-nano font-bold uppercase tracking-wider ${statusColors}`}>
+                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-bold ${statusColors}`}>
                       {e.status}
                     </span>
                   </div>
@@ -489,7 +489,7 @@ export function EventsTab() {
                     <button onClick={() => openEdit(e)} className="p-2 rounded-control border border-border bg-surface-2 text-fg-muted hover:text-primary transition-colors">
                       <Edit2 className="size-3.5" />
                     </button>
-                    <button onClick={() => openDelete(e)} className="p-2 rounded-control border border-border bg-surface-2 text-fg-muted hover:text-red-400 transition-colors">
+                    <button onClick={() => openDelete(e)} className="p-2 rounded-control border border-border bg-surface-2 text-fg-muted hover:text-bad transition-colors">
                       <Trash2 className="size-3.5" />
                     </button>
                   </div>
@@ -554,8 +554,8 @@ export function EventsTab() {
         centring a tall panel pushes its head off the top edge.
       */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/80 p-4 backdrop-blur-sm sm:items-center">
-          <div className="my-4 sm:my-auto w-full max-w-lg space-y-4 rounded-panel border border-border bg-surface p-5 shadow-2xl sm:p-6">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background p-4 sm:items-center">
+          <div className="my-4 sm:my-auto w-full max-w-lg space-y-4 rounded-panel border border-border bg-surface p-5 sm:p-6">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-foreground">
                 {editingEvent ? "Edit Event" : "Create New Event"}
@@ -571,7 +571,7 @@ export function EventsTab() {
             <form onSubmit={handleSaveEvent} className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-fg-muted mb-1">
-                  Event Title <span className="text-red-400">*</span>
+                  Event Title <span className="text-bad">*</span>
                 </label>
                 <input
                   type="text"
@@ -597,7 +597,7 @@ export function EventsTab() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-fg-muted mb-1">
-                    Date & Time <span className="text-red-400">*</span>
+                    Date & Time <span className="text-bad">*</span>
                   </label>
                   <input
                     type="datetime-local"
@@ -610,7 +610,7 @@ export function EventsTab() {
 
                 <div>
                   <label className="block text-xs font-medium text-fg-muted mb-1">
-                    Location <span className="text-red-400">*</span>
+                    Location <span className="text-bad">*</span>
                   </label>
                   <input
                     type="text"
@@ -666,7 +666,7 @@ export function EventsTab() {
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-nano text-fg-subtle">
+                <p className="mt-1 text-xs text-fg-subtle">
                   The badge on the public timeline. Leave unset and the event simply carries
                   none.
                 </p>
@@ -685,7 +685,7 @@ export function EventsTab() {
                   }
                   className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
                 />
-                <p className="mt-1 text-nano text-fg-subtle">
+                <p className="mt-1 text-xs text-fg-subtle">
                   Leave empty for a workshop or talk. Without a contest, the public page
                   shows no results section at all.
                 </p>
@@ -695,7 +695,7 @@ export function EventsTab() {
                   opens, the winners only once it closes, and sometimes never
                   publishes the turnout. Nothing here is on by default. */}
               <fieldset className="rounded-control border border-border bg-surface-2 p-3">
-                <legend className="px-1 font-mono text-micro tracking-caps-wide text-fg-subtle uppercase">
+                <legend className="px-1 tabular-nums text-xs text-fg-subtle">
                   Visible to the public
                 </legend>
 
@@ -730,7 +730,7 @@ export function EventsTab() {
                       />
                       <span>
                         <span className="block text-xs text-foreground">{item.label}</span>
-                        <span className="block text-nano text-fg-subtle">{item.hint}</span>
+                        <span className="block text-xs text-fg-subtle">{item.hint}</span>
                       </span>
                     </label>
                   ))}
@@ -749,7 +749,7 @@ export function EventsTab() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                 >
                   {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
                   {editingEvent ? "Save Changes" : "Create Event"}

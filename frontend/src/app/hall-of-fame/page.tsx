@@ -1,70 +1,97 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
-import { Eyebrow, PageTitle, Section } from "@/components/site/primitives";
-import { HallOfFameTimeline } from "@/components/site/hall-of-fame-timeline";
+import { PageHeader, Section, TextLink } from "@/components/site/primitives";
+import { Notice } from "@/components/ui/notice";
 import { getPublicHallOfFame } from "@/lib/public-data";
+import { cn, formatDay } from "@/lib/utils";
 import type { HallOfFameEntry } from "@/types/api";
 
 export const metadata: Metadata = {
   title: "Hall of Fame",
-  description:
-    "ICPC standings, contest wins, and milestones the Programming Club @ DAU keeps a record of.",
+  description: "ICPC standings, contest wins, and milestones the Programming Club @ DAU keeps a record of.",
 };
 
 // An entry an admin adds this morning has to be here without a redeploy.
 export const dynamic = "force-dynamic";
 
 export default async function HallOfFamePage() {
-  let entries: HallOfFameEntry[] = [];
-  let unreachable = false;
-
+  let entries: HallOfFameEntry[] | null = null;
   try {
     entries = await getPublicHallOfFame();
   } catch (error) {
-    // Logged server-side, and said on the page: an unreachable backend must not
-    // read as a club with no achievements.
+    // Said on the page too: an unreachable backend must not read as a club with
+    // no achievements.
     console.error("Hall of Fame page: could not load entries:", error);
-    unreachable = true;
   }
 
   return (
     <>
-      <Section className="pt-10 pb-10 md:pt-14">
-        <Eyebrow>Hall of fame</Eyebrow>
-        <PageTitle className="max-w-[20ch]">Results, year by year.</PageTitle>
-        <p className="mt-6 max-w-[52ch] text-base leading-6 text-fg-muted text-pretty">
-          ICPC standings, contest wins and milestones the club keeps a record of, newest first.
+      <PageHeader title="Hall of Fame" description="ICPC standings, contest wins and club milestones, newest first." />
+
+      <Section>
+        {entries === null ? (
+          <Notice tone="error" title="Could not load the Hall of Fame">
+            The server may be waking up. Reload in a few seconds.
+          </Notice>
+        ) : entries.length === 0 ? (
+          <Notice title="No results recorded yet">They appear here as the committee adds them.</Notice>
+        ) : (
+          <ul className="space-y-12 md:space-y-16">
+            {entries.map((entry, i) => (
+              <Entry key={entry.id} entry={entry} priority={i === 0} tilt={i % 2 === 0 ? "left" : "right"} />
+            ))}
+          </ul>
+        )}
+
+        <p className="mt-16 border-t border-hairline pt-6 text-body text-fg-muted">
+          Have a result that belongs here? Send it to the committee with a link to the official ranklist.{" "}
+          <TextLink href="/members" className="text-body">
+            Contact the committee
+          </TextLink>
         </p>
       </Section>
-
-      <Section className="pb-6">
-        {unreachable ? (
-          <div className="rounded-panel border border-dashed border-destructive/40 bg-destructive/5 py-12 text-center">
-            <p className="text-sm text-destructive">Could not load the Hall of Fame.</p>
-            <p className="mt-1 text-xs text-fg-muted">
-              The server may be waking up. Reload in a few seconds.
-            </p>
-          </div>
-        ) : (
-          <HallOfFameTimeline entries={entries} />
-        )}
-      </Section>
-
-      <Section className="pt-10 pb-22">
-        <div className="flex flex-wrap items-center justify-between gap-5 border-t border-hairline pt-8">
-          <p className="max-w-[52ch] text-body leading-[1.5] text-fg-muted text-pretty">
-            Have a result that belongs here? Send the contest, date and standing to the core
-            team, with a link to the official ranklist.
-          </p>
-          {/* To the people who can add it -- previously this pointed at sign-in,
-              which is not where anyone submits anything. */}
-          <Button asChild variant="outline" className="h-10 rounded-full px-5.5">
-            <Link href="/members">Contact the core team</Link>
-          </Button>
-        </div>
-      </Section>
     </>
+  );
+}
+
+function Entry({ entry, priority, tilt }: { entry: HallOfFameEntry; priority: boolean; tilt: "left" | "right" }) {
+  const photo = entry.photos[0];
+  return (
+    <li className="group relative grid items-center gap-x-14 gap-y-8 md:grid-cols-2">
+      {photo && (
+        <div
+          className={cn(
+            // A print on the page, set down a little crooked. It straightens when pointed at.
+            "rounded-sm bg-white p-2.5 pb-9 shadow-float transition-transform duration-300 group-hover:rotate-0 sm:p-3 sm:pb-11",
+            tilt === "left" ? "-rotate-[1.4deg]" : "rotate-[1.4deg]"
+          )}
+        >
+          <div className="relative aspect-[3/2] overflow-hidden bg-surface-2">
+          <Image
+            src={photo.imageUrl}
+            alt=""
+            fill
+            priority={priority}
+            sizes="(min-width: 768px) 50vw, 100vw"
+            className="object-cover"
+          />
+          </div>
+        </div>
+      )}
+      <div className={photo ? undefined : "max-w-3xl md:col-span-2"}>
+        <p className="text-sm text-fg-muted">{formatDay(entry.achievedOn)}</p>
+        <h2 className="mt-1.5 font-heading text-[clamp(1.375rem,2.6vw,1.875rem)] leading-tight font-bold tracking-[-0.015em] text-pretty group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
+          <Link href={`/hall-of-fame/${entry.id}`} className="after:absolute after:inset-0 after:rounded-panel">
+            {entry.heading}
+          </Link>
+        </h2>
+        {entry.subheading && <p className="mt-2 text-body font-medium text-pretty">{entry.subheading}</p>}
+        {entry.details && (
+          <p className="mt-3 line-clamp-4 text-body whitespace-pre-line text-fg-muted text-pretty">{entry.details}</p>
+        )}
+      </div>
+    </li>
   );
 }

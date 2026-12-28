@@ -70,32 +70,32 @@ const JOB_LABEL = new Map(ALL_SYNC_JOBS.map((j) => [j.job, j.label]));
 const STATUS_STYLE: Record<SyncHealthStatus, { label: string; className: string; icon: React.ReactNode }> = {
   RUNNING: {
     label: "Running",
-    className: "bg-sky-500/15 border-sky-500/30 text-sky-300",
+    className: "bg-info/15 border-info/30 text-info",
     icon: <Loader2 className="size-3 animate-spin" />,
   },
   HEALTHY: {
     label: "Healthy",
-    className: "bg-emerald-500/15 border-emerald-500/30 text-emerald-300",
+    className: "bg-ok/15 border-ok/30 text-ok",
     icon: <CheckCircle2 className="size-3" />,
   },
   DEGRADED: {
     label: "Partial",
-    className: "bg-amber-500/15 border-amber-500/30 text-amber-300",
+    className: "bg-warn/15 border-warn/30 text-warn",
     icon: <AlertTriangle className="size-3" />,
   },
   FAILING: {
     label: "Failing",
-    className: "bg-rose-500/15 border-rose-500/30 text-rose-300",
+    className: "bg-bad/15 border-bad/30 text-bad",
     icon: <XCircle className="size-3" />,
   },
   STALE: {
     label: "Stale",
-    className: "bg-orange-500/15 border-orange-500/30 text-orange-300",
+    className: "bg-warn/15 border-warn/30 text-warn",
     icon: <AlertTriangle className="size-3" />,
   },
   NEVER_RUN: {
     label: "Not run yet",
-    className: "bg-foreground/5 border-foreground/10 text-fg-muted",
+    className: "bg-surface-2 border-border text-fg-muted",
     icon: <CircleDashed className="size-3" />,
   },
 };
@@ -108,7 +108,7 @@ function StatusBadge({ status }: { status: SyncHealthStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 tabular-nums text-xs font-bold",
         style.className
       )}
     >
@@ -218,7 +218,7 @@ export function SyncManager() {
 
   if (loading) {
     return (
-      <div className="p-12 text-center font-mono text-xs text-fg-muted animate-pulse">
+      <div className="p-12 text-center tabular-nums text-xs text-fg-muted animate-pulse">
         Checking sync health...
       </div>
     );
@@ -227,7 +227,7 @@ export function SyncManager() {
   return (
     <div className="space-y-8 md:space-y-10">
       {/* Header card */}
-      <div className="rounded-2xl border border-foreground/10 bg-card/80 p-4 sm:p-5 backdrop-blur-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-panel border border-border bg-surface p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <h3 className="text-base font-bold text-foreground flex items-center gap-2">
             <Activity className="size-4 text-primary" />
@@ -246,7 +246,7 @@ export function SyncManager() {
           type="button"
           onClick={loadData}
           disabled={refreshing}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-foreground/10 bg-surface-2 px-3.5 py-2 text-xs font-mono text-foreground hover:bg-surface-3 transition-colors shadow-xs disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-1.5 rounded-panel border border-border bg-surface-2 px-3.5 py-2 text-xs tabular-nums text-foreground hover:bg-surface-3 transition-colors disabled:opacity-60"
         >
           <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
           Refresh
@@ -254,7 +254,7 @@ export function SyncManager() {
       </div>
 
       {loadError && (
-        <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs font-mono text-rose-200 flex items-center gap-2">
+        <div role="alert" className="rounded-panel border border-bad/30 bg-bad/10 p-3 text-xs tabular-nums text-bad flex items-center gap-2">
           <XCircle className="size-4 shrink-0" />
           {loadError}
         </div>
@@ -264,14 +264,14 @@ export function SyncManager() {
         <div
           role="status"
           className={cn(
-            "rounded-xl border p-3 text-xs font-mono flex items-center gap-2",
+            "rounded-panel border p-3 text-xs tabular-nums flex items-center gap-2",
             message.tone === "ok"
-              ? "bg-foreground/5 border-foreground/10 text-foreground"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-200"
+              ? "bg-surface-2 border-border text-foreground"
+              : "bg-bad/10 border-bad/30 text-bad"
           )}
         >
           {message.tone === "ok" ? (
-            <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="size-4 text-ok shrink-0" />
           ) : (
             <XCircle className="size-4 shrink-0" />
           )}
@@ -281,11 +281,11 @@ export function SyncManager() {
 
       {/* Jobs */}
       <div className="space-y-4">
-        <h4 className="text-sm font-bold uppercase tracking-wider text-foreground">Jobs</h4>
+        <h4 className="text-sm font-bold text-foreground">Jobs</h4>
 
-        <div className="overflow-hidden rounded-2xl border border-foreground/10 bg-card/70 shadow-xl">
+        <div className="overflow-hidden rounded-panel border border-border bg-surface">
           {/* Column header, desktop only; rows become cards on small screens. */}
-          <div className="hidden md:grid grid-cols-[minmax(0,2.2fr)_110px_minmax(0,1.3fr)_90px_120px] gap-3 border-b border-foreground/10 bg-foreground/[0.02] px-4 py-3 text-nano font-mono uppercase tracking-caps text-fg-muted">
+          <div className="hidden md:grid grid-cols-[minmax(0,2.2fr)_110px_minmax(0,1.3fr)_90px_120px] gap-3 border-b border-border bg-surface-2 px-4 py-3 text-xs tabular-nums text-fg-muted">
             <span>Job</span>
             <span>Status</span>
             <span>Last run</span>
@@ -293,7 +293,7 @@ export function SyncManager() {
             <span className="text-right">Action</span>
           </div>
 
-          <ul className="divide-y divide-foreground/5">
+          <ul className="divide-y divide-hairline">
             {ALL_SYNC_JOBS.map(({ job, label, description }) => {
               const h = healthByJob.get(job);
               const status: SyncHealthStatus = h?.status ?? "NEVER_RUN";
@@ -303,7 +303,7 @@ export function SyncManager() {
               return (
                 <li
                   key={job}
-                  className="grid grid-cols-1 md:grid-cols-[minmax(0,2.2fr)_110px_minmax(0,1.3fr)_90px_120px] gap-2 md:gap-3 px-4 py-3.5 hover:bg-foreground/[0.02] transition-colors md:items-center"
+                  className="grid grid-cols-1 md:grid-cols-[minmax(0,2.2fr)_110px_minmax(0,1.3fr)_90px_120px] gap-2 md:gap-3 px-4 py-3.5 hover:bg-surface-2 transition-colors md:items-center"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center justify-between gap-2 md:block">
@@ -312,9 +312,9 @@ export function SyncManager() {
                         <StatusBadge status={status} />
                       </span>
                     </div>
-                    <p className="text-[11px] text-fg-muted">{description}</p>
+                    <p className="text-xs text-fg-muted">{description}</p>
                     {h?.errorSample && status !== "HEALTHY" && (
-                      <p className="mt-1 text-[11px] font-mono text-rose-300/90 break-words line-clamp-2" title={h.errorSample}>
+                      <p className="mt-1 text-xs tabular-nums text-bad break-words line-clamp-2" title={h.errorSample}>
                         {h.errorSample}
                       </p>
                     )}
@@ -324,7 +324,7 @@ export function SyncManager() {
                     <StatusBadge status={status} />
                   </div>
 
-                  <div className="font-mono text-[11px] text-fg-muted">
+                  <div className="tabular-nums text-xs text-fg-muted">
                     {h?.startedAt ? (
                       <>
                         <span className="text-foreground/80">{timeAgo(h.startedAt)}</span>
@@ -342,12 +342,12 @@ export function SyncManager() {
                     )}
                   </div>
 
-                  <div className="font-mono tabular-nums text-xs md:text-center">
+                  <div className="tabular-nums text-xs md:text-center">
                     {h && status !== "NEVER_RUN" ? (
                       <span>
                         <span className="md:hidden text-fg-muted">OK / Fail: </span>
-                        <strong className="text-emerald-400">{h.membersOk}</strong> /{" "}
-                        <strong className={h.membersFailed > 0 ? "text-rose-400" : "text-fg-muted"}>
+                        <strong className="text-ok">{h.membersOk}</strong> /{" "}
+                        <strong className={h.membersFailed > 0 ? "text-bad" : "text-fg-muted"}>
                           {h.membersFailed}
                         </strong>
                       </span>
@@ -362,7 +362,7 @@ export function SyncManager() {
                       onClick={() => handleTrigger(job)}
                       disabled={isTriggering || isRunning}
                       aria-label={`Run ${label} now`}
-                      className="inline-flex w-full md:w-auto items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 md:py-1.5 text-xs font-mono font-medium text-primary hover:bg-primary/20 transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex w-full md:w-auto items-center justify-center gap-1.5 rounded-panel border border-primary/30 bg-primary/10 px-3 py-2 md:py-1.5 text-xs tabular-nums font-medium text-primary hover:bg-primary/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isTriggering || isRunning ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -381,15 +381,15 @@ export function SyncManager() {
 
       {/* Recent runs */}
       <div className="space-y-4">
-        <h4 className="text-sm font-bold uppercase tracking-wider text-foreground">
+        <h4 className="text-sm font-bold text-foreground">
           Recent runs ({runs.length})
         </h4>
 
-        <div className="overflow-hidden rounded-2xl border border-foreground/10 bg-card/70 shadow-xl">
+        <div className="overflow-hidden rounded-panel border border-border bg-surface">
           {runs.length === 0 ? (
-            <p className="py-8 text-center text-xs font-mono text-fg-muted">No run history recorded.</p>
+            <p className="py-8 text-center text-xs tabular-nums text-fg-muted">No run history recorded.</p>
           ) : (
-            <ul className="divide-y divide-foreground/5 font-mono text-[11px]">
+            <ul className="divide-y divide-hairline tabular-nums text-xs">
               {runs.map((r) => {
                 const status = runStatus(r);
                 const expanded = expandedRun === r.id;
@@ -400,7 +400,7 @@ export function SyncManager() {
                       onClick={() => setExpandedRun(expanded ? null : r.id)}
                       disabled={!r.errorSample}
                       aria-expanded={r.errorSample ? expanded : undefined}
-                      className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[56px_minmax(0,1.2fr)_minmax(0,1.3fr)_100px_80px] items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-foreground/[0.02] disabled:cursor-default"
+                      className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[56px_minmax(0,1.2fr)_minmax(0,1.3fr)_100px_80px] items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-surface-2 disabled:cursor-default"
                     >
                       <span className="text-fg-muted">#{r.id}</span>
                       <span className="font-semibold text-foreground truncate">{JOB_LABEL.get(r.job) ?? r.job}</span>
@@ -426,15 +426,15 @@ export function SyncManager() {
                         )}
                       </span>
                       <span className="col-span-3 sm:col-span-1 tabular-nums sm:text-center">
-                        <span className="text-emerald-400">{r.membersOk}</span> /{" "}
-                        <span className={r.membersFailed > 0 ? "text-rose-400" : "text-fg-subtle"}>
+                        <span className="text-ok">{r.membersOk}</span> /{" "}
+                        <span className={r.membersFailed > 0 ? "text-bad" : "text-fg-subtle"}>
                           {r.membersFailed}
                         </span>
                       </span>
                       {r.errorSample && (
                         <span
                           className={cn(
-                            "col-span-3 sm:col-span-5 text-rose-300/80",
+                            "col-span-3 sm:col-span-5 text-bad",
                             expanded ? "whitespace-pre-wrap break-words" : "truncate"
                           )}
                         >

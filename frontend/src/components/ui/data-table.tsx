@@ -32,7 +32,7 @@ export function DataTable<T>({
     <div className={cn("overflow-hidden rounded-panel border border-border bg-surface", className)}>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-surface-2/70 text-xs font-semibold tracking-wider text-fg-muted uppercase">
+          <thead className="border-b border-border bg-surface-2 text-xs font-semibold text-fg-muted">
             <tr>
               {columns.map((col) => (
                 <th
@@ -71,7 +71,7 @@ export function DataTable<T>({
                 return (
                   <tr
                     key={key}
-                    className="transition-colors hover:bg-surface-2/40"
+                    className="transition-colors hover:bg-surface-2"
                   >
                     {columns.map((col) => {
                       const value = (item as Record<string, unknown>)[col.key];

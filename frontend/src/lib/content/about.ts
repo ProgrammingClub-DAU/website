@@ -79,7 +79,7 @@ export const faq = [
 ];
 
 export const joinSteps = [
-  { n: "01", text: "Sign in with your DAU Google account." },
-  { n: "02", text: "Add your Codeforces and LeetCode handles to your profile." },
-  { n: "03", text: "Check the events page for what is next." },
+  "Sign in with your DAU Google account.",
+  "Add your Codeforces and LeetCode handles to your profile.",
+  "Check the events page for what is next.",
 ];

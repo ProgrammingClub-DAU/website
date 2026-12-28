@@ -1,5 +1,13 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
+
+/**
+ * Knows our own font sizes. Without this, "text-meta" is taken for a text colour,
+ * and merging it with one silently drops the colour, or the size.
+ */
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { "font-size": [{ text: ["meta", "body", "lead"] }] } },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -66,4 +74,21 @@ export function timeAgo(value: string | null | undefined, now: Date = new Date()
   const days = Math.round(hours / 24)
   if (days === 1) return "yesterday"
   return `${days} days ago`
+}
+
+/** An event's date, which the server sends as India's wall-clock time with no offset. */
+export function formatEventDate(
+  value: string,
+  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }
+): string {
+  return istDate(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...options })
+}
+
+/** "2026-01-10" -> "10 January 2026". A calendar day, so no timezone may move it. */
+export function formatDay(
+  isoDate: string,
+  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }
+): string {
+  const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { timeZone: "UTC", ...options })
 }
