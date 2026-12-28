@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Podium } from "@/components/site/leaderboard/podium";
 import { matchesMember, MemberCell, MemberSearch, RankCell, StandingsTable } from "@/components/site/standings";
 import { ListLink } from "@/components/ui/list-link";
 import { cn } from "@/lib/utils";
@@ -14,8 +15,28 @@ export function ChampionshipTable({ data }: { data: ChampionshipDto }) {
   // Every row lists the same contests, in the same order.
   const contests = data.rows[0]?.breakdown ?? [];
 
+  const best = data.rows[0]?.total ?? 0;
+  const top = data.rows.slice(0, 3);
+  // Steps only make sense when each has one person on it.
+  const hasPodium = best > 0 && top.length === 3 && top.every((row, i) => row.rank === i + 1 && row.total > 0);
+
   return (
     <div className="space-y-4">
+      {hasPodium && (
+        <div className="pb-8">
+          <Podium
+            unit="points"
+            places={top.map(({ member, total }) => ({
+              id: member.id,
+              name: member.name,
+              avatarUrl: member.avatarUrl,
+              handle: member.codeforcesHandle,
+              value: String(total),
+              detail: null,
+            }))}
+          />
+        </div>
+      )}
       <MemberSearch value={search} onChange={setSearch} />
       <StandingsTable
         head={
@@ -52,7 +73,12 @@ export function ChampionshipTable({ data }: { data: ChampionshipDto }) {
             <tr key={row.member.id}>
               <RankCell rank={row.rank} />
               <MemberCell member={row.member} />
-              <td className="px-3 text-right text-body font-bold">{row.total}</td>
+              <td className="min-w-24 px-3 text-right text-body font-bold">
+                {row.total}
+                <span aria-hidden className="mt-1 ml-auto block h-1 w-20 rounded-full bg-surface-3">
+                  <span className="ml-auto block h-full rounded-full bg-primary" style={{ width: `${best ? (row.total / best) * 100 : 0}%` }} />
+                </span>
+              </td>
               <td className="px-3 text-right">{row.contestsWithPoints}</td>
               <td className="px-3 text-right">{row.bestRank > 0 ? row.bestRank : "–"}</td>
               {row.breakdown.map((part) => (

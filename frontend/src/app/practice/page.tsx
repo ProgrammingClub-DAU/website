@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 
+import { CountUp } from "@/components/effects/count-up";
 import { PageHeader, Section } from "@/components/site/primitives";
 import { TopicStrengthChart } from "@/components/site/topic-strength-chart";
 import { Button } from "@/components/ui/button";
@@ -271,7 +272,7 @@ function Level({ picks, topics }: { picks: PracticeSuggestionsResponseDto; topic
     <div className="grid gap-x-12 gap-y-5 rounded-panel bg-surface-2 p-6 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
       <p>
         <span className="block text-sm text-fg-muted">Your level</span>
-        <span className="font-heading text-5xl leading-none font-medium tabular-nums">{picks.overallLevel ?? "–"}</span>
+        <span className="font-heading text-5xl leading-none font-medium tabular-nums">{picks.overallLevel ? <CountUp value={picks.overallLevel} /> : "–"}</span>
         <span className="mt-1.5 block text-meta text-fg-muted">on the Codeforces scale</span>
       </p>
       {picks.weakTags.length > 0 ? (

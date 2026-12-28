@@ -14,7 +14,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 
+import { CountUp } from "@/components/effects/count-up";
 import { AddToCalendar } from "@/components/site/add-to-calendar";
+import { EventCountdown } from "@/components/site/event-countdown";
+import { Podium } from "@/components/site/leaderboard/podium";
 import { PhotoGrid } from "@/components/site/photo-grid";
 import { PageHeader, Section, SectionHeader } from "@/components/site/primitives";
 import { RegistrationButton } from "@/components/site/registration-button";
@@ -22,7 +25,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
 import { getPublicEventDetail } from "@/lib/public-data";
-import { formatEventDate, istDate } from "@/lib/utils";
+import { cn, formatEventDate, istDate } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, WINNER_CATEGORY_LABELS } from "@/types/api";
 import type { EventDetail, EventWinner, WinnerCategory } from "@/types/api";
 
@@ -68,12 +71,13 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
     { label: "Date", value: formatEventDate(event.eventDate, { weekday: "long", day: "numeric", month: "long", year: "numeric" }) },
     { label: "Time", value: `${formatEventDate(event.eventDate, { hour: "numeric", minute: "2-digit" })} IST` },
     { label: "Venue", value: event.location },
-    ...(event.attendeeCount !== null ? [{ label: "Attended", value: String(event.attendeeCount) }] : []),
+    ...(event.attendeeCount !== null ? [{ label: "Attended", value: <CountUp value={event.attendeeCount} /> }] : []),
   ];
 
   return (
     <>
       <PageHeader
+        algorithm="life"
         back={{ href: "/events", label: "Events" }}
         title={event.title}
         description={event.description && <span className="whitespace-pre-line">{event.description}</span>}
@@ -87,7 +91,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
       </PageHeader>
 
       <Section>
-        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 border-y border-hairline py-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 pb-2">
           <dl className="flex flex-wrap gap-x-12 gap-y-4">
             {facts.map((fact) => (
               <div key={fact.label}>
@@ -115,7 +119,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
       {isUpcoming && (
         <Section className="pt-8">
-          <div className="flex flex-wrap items-center justify-between gap-6 rounded-panel bg-surface-2 p-6">
+          <EventCountdown startsAt={istDate(event.eventDate).toISOString()}>
             <RegistrationButton eventId={event.id} />
             <AddToCalendar
               eventId={event.id}
@@ -124,7 +128,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               location={event.location}
               startDateIso={istDate(event.eventDate).toISOString()}
             />
-          </div>
+          </EventCountdown>
         </Section>
       )}
 
@@ -139,15 +143,32 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
       {podiums.length > 0 && (
         <Section className="pt-14">
           <SectionHeader title="Winners" />
-          <div className="mt-6 grid gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
+          <div className={cn("mt-8 grid items-end gap-x-10 gap-y-12", podiums.length > 1 && "lg:grid-cols-2")}>
             {podiums.map(({ category, winners: placed }) => (
-              <div key={category}>
-                {podiums.length > 1 && <h3 className="mb-2 text-body font-semibold">{WINNER_CATEGORY_LABELS[category]}</h3>}
-                <ol className="divide-y divide-hairline border-y border-hairline">
-                  {placed.map((winner) => (
-                    <WinnerRow key={winner.userId} winner={winner} />
-                  ))}
-                </ol>
+              <div key={category} className={cn(podiums.length === 3 && "lg:first:col-span-2")}>
+                {(podiums.length > 1 || category !== "OVERALL") && (
+                  <h3 className="mb-2 text-center text-lead font-semibold">{WINNER_CATEGORY_LABELS[category]}</h3>
+                )}
+                {/* Steps are for places one, two and three. Anything else recorded is a list. */}
+                {placed.length <= 3 && placed.every((w, i) => w.position === i + 1) ? (
+                  <Podium
+                    label={`Winners, ${WINNER_CATEGORY_LABELS[category]}`}
+                    places={placed.map((w) => ({
+                      id: w.userId,
+                      name: w.name,
+                      avatarUrl: w.avatarUrl,
+                      handle: w.codeforcesHandle,
+                      value: null,
+                      detail: null,
+                    }))}
+                  />
+                ) : (
+                  <ol className="mx-auto max-w-xl divide-y divide-hairline border-y border-hairline">
+                    {placed.map((winner) => (
+                      <WinnerRow key={winner.userId} winner={winner} />
+                    ))}
+                  </ol>
+                )}
               </div>
             ))}
           </div>

@@ -29,6 +29,7 @@ export default async function SeasonPage({ params }: SeasonPageProps) {
   return (
     <>
       <PageHeader
+        algorithm="heapsort"
         back={{ href: "/contests", label: "Contests" }}
         title={season.name}
         description={`${formatDay(season.startsOn)} to ${formatDay(season.endsOn)}. ${

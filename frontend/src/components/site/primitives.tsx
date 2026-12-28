@@ -22,6 +22,7 @@ export function PageHeader({
   actions,
   back,
   algorithm,
+  rule,
   children,
   className,
 }: {
@@ -32,6 +33,8 @@ export function PageHeader({
   back?: { href: string; label: string };
   /** What runs in pixels behind the header. One per section of the site. */
   algorithm?: AlgorithmKey;
+  /** With "rule30": the cellular automaton to run instead, by its number. */
+  rule?: number;
   /** Tabs or filters, under the description. */
   children?: ReactNode;
   className?: string;
@@ -40,13 +43,13 @@ export function PageHeader({
     <header className={cn("relative isolate", algorithm && "mb-8 overflow-hidden border-b border-hairline")}>
       {algorithm && (
         <>
-          <AlgorithmField algorithm={algorithm} className="header-field absolute -z-10" />
+          <AlgorithmField algorithm={algorithm} rule={rule} className={cn("header-field absolute -z-10", back && "header-field-quiet")} />
           <p aria-hidden className="absolute right-4 bottom-2.5 -z-10 hidden rounded-sm bg-background/85 px-1.5 text-xs text-fg-subtle md:block">
-            Running: {ALGORITHMS[algorithm].name}
+            Running: {rule === undefined ? ALGORITHMS[algorithm].name : `Rule ${rule}`}
           </p>
         </>
       )}
-      <div className={cn("container-page pt-8 pb-8 md:pt-12", algorithm && "md:pt-16 md:pb-16", className)}>
+      <div className={cn("container-page pt-8 pb-8 md:pt-12", algorithm && (back ? "md:pt-10 md:pb-12" : "md:pt-16 md:pb-16"), className)}>
       {back && (
         <Link
           href={back.href}

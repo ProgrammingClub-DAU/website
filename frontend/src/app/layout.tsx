@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Funnel_Display, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 import { ThemeProvider } from "@/components/site/theme-provider";
+import { NavProgress } from "@/components/effects/nav-progress";
 import { SiteChrome } from "@/components/site/site-chrome";
 import { Toaster } from "@/components/ui/toast";
 import { CommandPalette } from "@/components/site/command-palette";
@@ -87,6 +89,9 @@ export default function RootLayout({
           <script dangerouslySetInnerHTML={{ __html: HOLD_FOR_INTRO }} />
           <script async src="/club-intro.js" />
           <programming-club-intro overlay="" once="" speed="1.25" for="main" suppressHydrationWarning />
+          <Suspense>
+            <NavProgress />
+          </Suspense>
           <SiteChrome>
             <main id="main" className="flex-1 overflow-x-clip">
               {children}

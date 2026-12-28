@@ -5,6 +5,7 @@ import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 
 import { CodeBlock } from "@/components/site/code-block";
+import { rehypeHeadingIds } from "@/lib/rehype-heading-ids";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,11 +22,11 @@ export function MarkdownRenderer({ content, className }: { content: string; clas
     <div className={cn("max-w-none text-base leading-7 text-foreground [&>:first-child]:mt-0", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeHeadingIds, rehypeKatex]}
         components={{
-          h1: ({ children }) => <h2 className="mt-10 mb-3 text-2xl leading-tight font-bold">{children}</h2>,
-          h2: ({ children }) => <h3 className="mt-9 mb-3 text-xl leading-snug font-bold">{children}</h3>,
-          h3: ({ children }) => <h4 className="mt-7 mb-2 text-lead font-bold">{children}</h4>,
+          h1: ({ id, children }) => <h2 id={id} className="scroll-mt-24 mt-10 mb-3 text-2xl leading-tight font-bold">{children}</h2>,
+          h2: ({ id, children }) => <h3 id={id} className="scroll-mt-24 mt-9 mb-3 text-xl leading-snug font-bold">{children}</h3>,
+          h3: ({ id, children }) => <h4 id={id} className="scroll-mt-24 mt-7 mb-2 text-lead font-bold">{children}</h4>,
           p: ({ children }) => <p className="my-4 text-pretty">{children}</p>,
           a: ({ href, children }) => {
             const isExternal = href?.startsWith("http");

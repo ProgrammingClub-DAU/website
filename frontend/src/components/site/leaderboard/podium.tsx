@@ -13,9 +13,10 @@ import { cn } from "@/lib/utils";
 export interface PodiumPlace {
   id: number;
   name: string;
-  avatarUrl: string | null;
-  handle: string | null;
-  value: string;
+  avatarUrl: string | null | undefined;
+  handle: string | null | undefined;
+  /** What put them here. A placing may have been recorded without one. */
+  value: string | null;
   detail: string | null;
 }
 
@@ -31,7 +32,7 @@ const CELEBRATED = "leaderboard-celebrated";
  * The top three on their steps. They rise third, second, first, the way a
  * podium is announced, and first place gets confetti once per visit.
  */
-export function Podium({ places, unit }: { places: PodiumPlace[]; unit: string }) {
+export function Podium({ places, unit = "", label = "Top three" }: { places: PodiumPlace[]; unit?: string; label?: string }) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -58,7 +59,7 @@ export function Podium({ places, unit }: { places: PodiumPlace[]; unit: string }
   }, []);
 
   return (
-    <ol ref={list} aria-label="Top three" className="mx-auto flex max-w-3xl items-end gap-2 pt-9 sm:gap-4">
+    <ol ref={list} aria-label={label} className="mx-auto flex max-w-3xl items-end justify-center gap-2 pt-9 sm:gap-4">
       {places.map((place, i) => (
         <Place key={place.id} place={place} index={i} unit={unit} />
       ))}
@@ -72,7 +73,7 @@ function Place({ place, index, unit }: { place: PodiumPlace; index: number; unit
 
   return (
     <li
-      className={cn("podium-rise min-w-0 flex-1", order)}
+      className={cn("podium-rise max-w-64 min-w-0 flex-1", order)}
       style={{ "--delay": `${delay}ms`, "--accent": banner.colors.accent } as CSSProperties}
     >
       <Tilt
@@ -103,10 +104,14 @@ function Place({ place, index, unit }: { place: PodiumPlace; index: number; unit
             {place.name}
           </ListLink>
           {place.handle && <p className="hidden max-w-full truncate text-meta text-white/75 sm:block">{place.handle}</p>}
-          <p className="mt-2 font-heading text-xl leading-none font-medium tabular-nums sm:text-3xl" style={{ color: banner.colors.text }}>
-            <CountUp value={place.value} delay={delay} />
-          </p>
-          <p className="mt-1 text-xs text-white/75">{place.detail ?? unit}</p>
+          {place.value && (
+            <>
+              <p className="mt-2 font-heading text-xl leading-none font-medium tabular-nums sm:text-3xl" style={{ color: banner.colors.text }}>
+                <CountUp value={place.value} delay={delay} />
+              </p>
+              <p className="mt-1 text-xs text-white/75">{place.detail ?? unit}</p>
+            </>
+          )}
         </div>
       </Tilt>
       <div

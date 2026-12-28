@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { Podium } from "@/components/site/leaderboard/podium";
 import {
   MarkLegend,
   matchesMember,
@@ -11,6 +12,7 @@ import {
   RankCell,
   StandingsTable,
 } from "@/components/site/standings";
+import { Avatar } from "@/components/ui/avatar";
 import { ListLink } from "@/components/ui/list-link";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
@@ -56,6 +58,10 @@ export function RanklistTable({ data }: { data: ClubContestDetailDto }) {
   }, [data.rows]);
   const yearNotSet = data.rows.filter((r) => !r.member.academicYear).length;
   const hasDivisions = boards.FIRST_YEAR.length + boards.SECOND_YEAR_ONWARDS.length > 0;
+  // How many got each problem, which says more about it than its rating does.
+  const solvedBy = data.problems.map(
+    ({ index }) => data.rows.filter((r) => r.cells.some((c) => c.problemIndex === index && c.solved)).length
+  );
   const shown = boards[division].filter(({ row }) => matchesMember(row.member, search));
 
   return (
@@ -63,13 +69,13 @@ export function RanklistTable({ data }: { data: ClubContestDetailDto }) {
       {/* The club gives first years and everyone else separate prizes. */}
       {hasDivisions && (
         <div>
-          <div className="grid gap-x-10 gap-y-6 rounded-panel bg-surface-2 p-5 md:grid-cols-2">
+          <div className={cn("grid items-end gap-x-10 gap-y-12", YEARS.every((y) => boards[y].length > 0) && "lg:grid-cols-2")}>
             {YEARS.map((year) => (
-              <Podium key={year} title={ACADEMIC_YEAR_LABELS[year]} top={boards[year].filter((r) => r.rank <= 3)} />
+              <TopThree key={year} title={ACADEMIC_YEAR_LABELS[year]} top={boards[year].filter((r) => r.rank <= 3)} />
             ))}
           </div>
           {yearNotSet > 0 && (
-            <p className="mt-2 text-meta text-fg-muted">
+            <p className="mt-4 text-center text-meta text-fg-muted">
               {yearNotSet === 1 ? "1 participant has" : `${yearNotSet} participants have`} not set a year of study, so
               they are in neither top 3.
             </p>
@@ -101,10 +107,21 @@ export function RanklistTable({ data }: { data: ClubContestDetailDto }) {
               <th className="px-3 py-3 text-right font-medium">Solved</th>
               <th className="px-3 py-3 text-right font-medium">Points</th>
               <th className="px-3 py-3 text-right font-medium">Penalty</th>
-              {data.problems.map((problem) => (
-                <th key={problem.index} title={problem.name} className="px-1.5 py-3 text-center font-medium">
+              {data.problems.map((problem, i) => (
+                <th
+                  key={problem.index}
+                  title={`${problem.name}, solved by ${solvedBy[i]} of ${data.rows.length}`}
+                  className="px-1.5 py-3 text-center align-top font-medium"
+                >
                   <span className="block font-bold text-foreground">{problem.index}</span>
                   {problem.rating && <span className="block text-xs">{problem.rating}</span>}
+                  <span aria-hidden className="mx-auto mt-1.5 block h-1 w-9 overflow-hidden rounded-full bg-surface-3">
+                    <span className="block h-full bg-ok" style={{ width: `${(solvedBy[i] / Math.max(1, data.rows.length)) * 100}%` }} />
+                  </span>
+                  <span className="mt-1 block text-xs">
+                    {solvedBy[i]}
+                    <span className="sr-only"> solved it</span>
+                  </span>
                 </th>
               ))}
             </tr>
@@ -139,17 +156,32 @@ export function RanklistTable({ data }: { data: ClubContestDetailDto }) {
   );
 }
 
-function Podium({ title, top }: { title: string; top: ShownRow[] }) {
+/** A division's top three: on steps when each place is one person's, as a list when shared. */
+function TopThree({ title, top }: { title: string; top: ShownRow[] }) {
+  if (top.length === 0) return null;
+  const onSteps = top.length === 3 && top.every((r, i) => r.rank === i + 1);
   return (
-    <section aria-label={`Top 3, ${title}`}>
-      <h3 className="text-body font-bold">Top 3, {title}</h3>
-      {top.length === 0 ? (
-        <p className="mt-2 text-sm text-fg-muted">Nobody from this group took part.</p>
+    <section>
+      <h2 className="text-center font-heading text-xl font-medium tracking-[-0.01em]">{title}</h2>
+      {onSteps ? (
+        <Podium
+          label={`Top three, ${title}`}
+          unit="solved"
+          places={top.map(({ row }) => ({
+            id: row.member.id,
+            name: row.member.name,
+            avatarUrl: row.member.avatarUrl,
+            handle: row.member.codeforcesHandle,
+            value: String(row.solvedCount),
+            detail: null,
+          }))}
+        />
       ) : (
-        <ol className="mt-2 divide-y divide-hairline">
+        <ol className="mx-auto mt-4 max-w-md divide-y divide-hairline rounded-panel border border-border bg-surface px-5 py-2">
           {top.map(({ row, rank, tied }) => (
-            <li key={row.member.id} className="flex items-baseline gap-3 py-2 text-sm">
+            <li key={row.member.id} className="flex items-center gap-3 py-2.5 text-sm">
               <span className={cn("w-5 font-heading text-lead font-medium tabular-nums", rank === 1 && "text-medal")}>{rank}</span>
+              <Avatar src={row.member.avatarUrl} name={row.member.name} size={28} />
               <ListLink
                 href={`/profile/${row.member.id}`}
                 className="min-w-0 flex-1 truncate font-semibold underline-offset-4 hover:underline"

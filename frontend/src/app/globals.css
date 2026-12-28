@@ -247,30 +247,33 @@
 }
 
 /* Page gutter: the single definition of how far content sits from the edge.
-   The cap grows on wide displays, in steps. */
-.container-page {
-  margin-inline: auto;
-  width: 100%;
-  max-width: 77.5rem;
-  padding-inline: 1.25rem;
-}
-
-@media (min-width: 640px) {
+   The cap grows on wide displays, in steps. In a layer, so that a utility such as
+   max-w-3xl on the same element still wins. */
+@layer components {
   .container-page {
-    padding-inline: 1.5rem;
+    margin-inline: auto;
+    width: 100%;
+    max-width: 77.5rem;
+    padding-inline: 1.25rem;
   }
-}
 
-@media (min-width: 1536px) {
-  .container-page {
-    max-width: 90rem;
-    padding-inline: 2.5rem;
+  @media (min-width: 640px) {
+    .container-page {
+      padding-inline: 1.5rem;
+    }
   }
-}
 
-@media (min-width: 1920px) {
-  .container-page {
-    max-width: 100rem;
+  @media (min-width: 1536px) {
+    .container-page {
+      max-width: 90rem;
+      padding-inline: 2.5rem;
+    }
+  }
+
+  @media (min-width: 1920px) {
+    .container-page {
+      max-width: 100rem;
+    }
   }
 }
 
@@ -410,6 +413,33 @@ html[data-intro="wait"] body::before {
     opacity: 1;
     mask-image: linear-gradient(90deg, transparent, #000 50%);
   }
+  /* On a page about one thing, whose title is as long as it needs to be. */
+  .header-field-quiet {
+    width: 42%;
+    opacity: 0.6;
+  }
+}
+
+/* components/effects/nav-progress.tsx */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 90;
+  height: 6px;
+  overflow: hidden;
+  pointer-events: none;
+  /* Cut into pixels. */
+  mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 8px 100%;
+}
+.nav-progress > span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--primary) calc(100% - 7rem), var(--medal));
+}
+
+/* How far down a post the reader is. The bar stands in the post it measures. */
+.reading-progress {
+  display: none;
 }
 
 /* A letter while the cursor is on it: a symbol in its place, at its width.
@@ -499,6 +529,54 @@ html[data-intro="wait"] body::before {
   }
   .aurora > * {
     animation: aurora calc(13s + var(--i) * 5s) ease-in-out calc(var(--i) * -4s) infinite alternate;
+  }
+
+  /* Slower and slower towards the end, which only the page arriving can reach.
+     Waits a moment first, so a page that is already here shows no bar at all. */
+  @keyframes nav-running {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  .nav-progress > span {
+    transform: translateX(-6%);
+    animation: nav-running 9s cubic-bezier(0.05, 0.8, 0.2, 1) 90ms backwards;
+  }
+  @keyframes nav-done {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  .nav-progress[data-state="done"] > span {
+    transform: none;
+    animation: nav-done 0.35s ease-in both;
+  }
+
+  /* The bars of a chart grow from the floor, all at once. */
+  @keyframes chart-rise {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+    to {
+      clip-path: inset(-6rem -6rem 0);
+    }
+  }
+  .chart-rise {
+    animation: chart-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  /* Squares of a bar lighting up one after another. */
+  @keyframes cell-on {
+    from {
+      opacity: 0;
+      transform: scale(0.3);
+    }
+  }
+  .cell-on {
+    animation: cell-on 0.25s ease-out calc(var(--i) * 28ms + 200ms) backwards;
   }
 
   /* Panels on an admin section come up one after another when it opens. */
@@ -614,6 +692,21 @@ html[data-intro="wait"] body::before {
       animation: bingo-claim ease-out both;
       animation-timeline: view();
       animation-range: cover calc(6% + var(--i) * 1.6%) cover calc(14% + var(--i) * 1.6%);
+    }
+    .reading {
+      view-timeline: --post block;
+    }
+    @keyframes reading {
+      from {
+        transform: scaleX(0);
+      }
+    }
+    .reading-progress {
+      display: block;
+      transform-origin: left;
+      animation: reading linear both;
+      animation-timeline: --post;
+      animation-range: contain;
     }
     @keyframes rail-draw {
       from {

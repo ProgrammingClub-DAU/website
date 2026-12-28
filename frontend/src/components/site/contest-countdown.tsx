@@ -16,13 +16,9 @@ const UNITS = [
   { label: "seconds", size: 1, wrap: 60 },
 ];
 
-/**
- * The next round, and a clock running down to it. While a round is on it counts to
- * the end instead, and afterwards it moves on to the one after.
- */
-export function ContestCountdown({ items, className }: { items: CalendarItemDto[]; className?: string }) {
-  // The server's idea of now is minutes old by the time the page is seen, so the
-  // clock only starts in the browser.
+/** The time now, every second. Null on the server, whose idea of now is minutes old
+ *  by the time the page is seen. */
+export function useSeconds(): number | null {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -30,6 +26,39 @@ export function ContestCountdown({ items, className }: { items: CalendarItemDto[
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, []);
+  return now;
+}
+
+/** Seconds left, on a dot-matrix display. Keeps its place while there is no time yet. */
+export function Clock({ left, isOn = false }: { left: number | null; isOn?: boolean }) {
+  const units = left !== null && left < 86_400 ? UNITS.slice(1) : UNITS;
+  return (
+    <div role="timer" aria-live="off" className="flex gap-4 sm:gap-9">
+      {units.map((unit) => {
+        const value = left === null ? 0 : Math.floor(left / unit.size) % unit.wrap;
+        return (
+          <div key={unit.label} className={cn("text-center transition-opacity", left === null && "opacity-0")}>
+            <DotDigits
+              text={String(value).padStart(2, "0")}
+              className={cn("w-[clamp(3.4rem,7vw,6rem)]", isOn ? "text-ok" : "text-medal")}
+            />
+            <p className="mt-2.5 text-xs text-fg-muted">
+              <span className="sr-only">{value} </span>
+              {unit.label}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The next round, and a clock running down to it. While a round is on it counts to
+ * the end instead, and afterwards it moves on to the one after.
+ */
+export function ContestCountdown({ items, className }: { items: CalendarItemDto[]; className?: string }) {
+  const now = useSeconds();
 
   const ordered = [...items].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const item = now === null ? ordered[0] : ordered.find((i) => serverDate(i.endsAt).getTime() > now);
@@ -39,7 +68,6 @@ export function ContestCountdown({ items, className }: { items: CalendarItemDto[
   const starts = serverDate(item.startsAt).getTime();
   const isOn = now !== null && starts <= now;
   const left = now === null ? null : Math.max(0, Math.floor(((isOn ? serverDate(item.endsAt).getTime() : starts) - now) / 1000));
-  const units = left !== null && left < 86_400 ? UNITS.slice(1) : UNITS;
 
   return (
     <div
@@ -67,23 +95,7 @@ export function ContestCountdown({ items, className }: { items: CalendarItemDto[
           )}
         </Button>
       </div>
-      <div role="timer" aria-live="off" className="flex gap-4 sm:gap-9">
-        {units.map((unit) => {
-          const value = left === null ? 0 : Math.floor(left / unit.size) % unit.wrap;
-          return (
-            <div key={unit.label} className={cn("text-center transition-opacity", left === null && "opacity-0")}>
-              <DotDigits
-                text={String(value).padStart(2, "0")}
-                className={cn("w-[clamp(3.4rem,7vw,6rem)]", isOn ? "text-ok" : "text-medal")}
-              />
-              <p className="mt-2.5 text-xs text-fg-muted">
-                <span className="sr-only">{value} </span>
-                {unit.label}
-              </p>
-            </div>
-          );
-        })}
-      </div>
+      <Clock left={left} isOn={isOn} />
     </div>
   );
 }

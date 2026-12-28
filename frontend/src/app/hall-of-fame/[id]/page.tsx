@@ -48,6 +48,7 @@ export default async function HallOfFameEntryPage({ params }: { params: Promise<
   return (
     <>
       <PageHeader
+        algorithm="pascal"
         back={{ href: "/hall-of-fame", label: "Hall of Fame" }}
         title={entry.heading}
         description={
