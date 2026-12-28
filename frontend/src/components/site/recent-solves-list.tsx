@@ -1,6 +1,7 @@
-import type { RecentSolve } from "@/types/api";
+import { rankColor, ratingToRank } from "@/lib/cf-ranks";
 import { timeAgo } from "@/lib/practice";
 import { cn, serverDate } from "@/lib/utils";
+import type { RecentSolve } from "@/types/api";
 
 /** The latest Codeforces solves, newest first, each linking to the problem. */
 export function RecentSolvesList({ solves, columns = 1 }: { solves: RecentSolve[]; columns?: 1 | 2 }) {
@@ -8,26 +9,29 @@ export function RecentSolvesList({ solves, columns = 1 }: { solves: RecentSolve[
     return <p className="text-sm text-fg-muted">No Codeforces solves synced yet.</p>;
   }
   return (
-    <ul className={cn("divide-y divide-hairline", columns === 2 && "md:grid md:grid-cols-2 md:gap-x-8 md:divide-y-0")}>
+    <ul className={cn("border-t border-hairline", columns === 2 && "md:grid md:grid-cols-2 md:gap-x-10")}>
       {solves.map((p) => (
-        <li
-          key={`${p.problemKey}-${p.solvedAt}`}
-          className={cn("flex items-center justify-between gap-3 py-2.5", columns === 2 && "md:border-b md:border-hairline")}
-        >
+        <li key={`${p.problemKey}-${p.solvedAt}`} className="flex items-center justify-between gap-3 border-b border-hairline py-2.5">
           <div className="min-w-0">
             {p.url ? (
-              <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium text-foreground hover:text-primary">
-                <span className="mr-2 font-mono text-xs text-fg-muted">{p.problemKey}</span>
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block truncate text-sm font-semibold underline-offset-4 hover:underline"
+              >
                 {p.name}
               </a>
             ) : (
-              <span className="block truncate text-sm font-medium text-foreground">{p.name}</span>
+              <span className="block truncate text-sm font-semibold">{p.name}</span>
             )}
-            <span className="font-mono text-[11px] text-fg-subtle">{timeAgo(serverDate(p.solvedAt))}</span>
+            <span className="text-meta text-fg-muted">
+              {p.problemKey}, {timeAgo(serverDate(p.solvedAt))}
+            </span>
           </div>
           {p.rating && (
-            <span className="shrink-0 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-700 dark:text-amber-300">
-              ★ {p.rating}
+            <span className="shrink-0 text-sm font-semibold tabular-nums" style={{ color: rankColor(ratingToRank(p.rating)) }}>
+              {p.rating}
             </span>
           )}
         </li>

@@ -765,7 +765,7 @@ export interface MemberRefDto {
 
 export interface ContestProblemDto {
   id?: number;
-  problemIndex: string;
+  index: string;
   name: string;
   rating?: number | null;
 }

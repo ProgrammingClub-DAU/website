@@ -1,5 +1,4 @@
-import React from "react";
-import { Crosshair, Target } from "lucide-react";
+import { Notice } from "@/components/ui/notice";
 import type { TopicStrengthResponse } from "@/types/api";
 import { MIN_SOLVES_FOR_FOCUS, topicLabel } from "@/lib/practice";
 import { cn } from "@/lib/utils";
@@ -27,9 +26,9 @@ export function TopicStrengthChart({ data, viewer = "member" }: TopicStrengthCha
 
   if (topics.length === 0) {
     return (
-      <div className="rounded-2xl border border-foreground/10 bg-card p-8 text-center text-fg-muted font-mono text-xs">
-        No topic data yet. Solve a few problems on Codeforces and check back after the next sync.
-      </div>
+      <Notice title="No topic levels yet">
+        Solve a few problems on Codeforces and check back after the next sync.
+      </Notice>
     );
   }
 
@@ -43,85 +42,60 @@ export function TopicStrengthChart({ data, viewer = "member" }: TopicStrengthCha
   const ratedSolves = data.ratedSolves ?? 0;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-foreground/10 bg-card/80 p-5 backdrop-blur-md">
-      <div className="flex flex-col gap-3 border-b border-foreground/10 pb-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
-            <Target className="size-4 text-primary" aria-hidden />
-            {third ? "Level by topic" : "Your level by topic"}
-          </h3>
-          <p className="mt-1 max-w-[60ch] text-xs text-fg-muted">
-            Estimated from the hardest problems {third ? "they've" : "you've"} solved in each topic, on the
-            Codeforces rating scale. A level of 1400 means {third ? "they solve" : "you solve"} 1400-rated problems
-            about half the time.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-4 font-mono text-nano">
-          {showFocus && (
-            <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
-              <span className="size-2 rounded-full bg-amber-500" />
-              Focus topic
-            </span>
-          )}
-          {overall != null && (
-            <span className="flex items-center gap-1.5 text-fg-muted">
-              <span className="h-3 w-px border-l border-dashed border-foreground/50" />
-              Overall ≈ {overall}
-            </span>
-          )}
-        </div>
+    <section className="space-y-5">
+      <div>
+        <h2 className="font-heading text-xl font-bold tracking-[-0.01em]">
+          {third ? "Level by topic" : "Your level by topic"}
+        </h2>
+        <p className="mt-1 max-w-[64ch] text-sm text-fg-muted text-pretty">
+          On the Codeforces scale, from the hardest problems {third ? "they have" : "you have"} solved. At 1400,{" "}
+          {third ? "they solve" : "you solve"} 1400-rated problems about half the time.
+          {overall != null && ` The marker on each bar is ${third ? "their" : "your"} overall level, ${overall}.`}
+        </p>
       </div>
 
       {showFocus && ratedSolves < MIN_SOLVES_FOR_FOCUS && (
-        <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-fg-muted">
-          Focus topics unlock at {MIN_SOLVES_FOR_FOCUS} solved rated problems. {third ? "They have" : "You have"}{" "}
+        <p className="rounded-control bg-surface-2 px-3.5 py-2.5 text-sm">
+          Focus topics are picked from {MIN_SOLVES_FOR_FOCUS} solved rated problems. {third ? "They have" : "You have"}{" "}
           {ratedSolves}, so these levels are a first estimate.
         </p>
       )}
 
-      <ul className="grid gap-x-8 gap-y-3 pt-1 md:grid-cols-2">
+      <ul className="grid gap-x-10 gap-y-3 md:grid-cols-2">
         {topics.map((topic) => {
           const level = topic.level ?? scaleMin;
           const weak = showFocus && topic.weak;
           return (
-            <li key={topic.tag} className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="flex items-center gap-1.5 font-semibold text-foreground">
-                  {topicLabel(topic.tag)}
-                  {weak && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-px font-mono text-[9px] font-semibold uppercase tracking-caps text-amber-700 dark:text-amber-400">
-                      <Crosshair className="size-2.5" aria-hidden />
-                      Focus
-                    </span>
-                  )}
-                </span>
-                <span className="font-mono text-fg-muted">
-                  <span className={cn("font-bold", weak ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>
-                    {level}
-                  </span>
-                  <span className="text-fg-subtle"> · {topic.memberSolves} solved</span>
-                </span>
-              </div>
-              <div className="relative h-2 w-full overflow-hidden rounded-full bg-foreground/5">
-                <div
-                  className={cn(
-                    "absolute inset-y-0 left-0 rounded-full",
-                    weak ? "bg-amber-500" : "bg-primary/80"
-                  )}
+            <li key={topic.tag} className="grid grid-cols-[8.5rem_1fr_2.75rem] items-center gap-3 text-sm">
+              <span className="truncate font-medium" title={`${topic.memberSolves} solved`}>
+                {topicLabel(topic.tag)}
+              </span>
+              <span className="relative h-2 rounded-full bg-surface-3">
+                <span
+                  className={cn("absolute inset-y-0 left-0 rounded-full", weak ? "bg-warn" : "bg-primary")}
                   style={{ width: `${position(level)}%` }}
                 />
                 {overall != null && (
-                  <div
+                  <span
                     aria-hidden
-                    className="absolute inset-y-0 w-px border-l border-dashed border-foreground/60"
+                    className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground"
                     style={{ left: `${position(overall)}%` }}
                   />
                 )}
-              </div>
+              </span>
+              <span className={cn("text-right font-semibold tabular-nums", weak && "text-warn")}>
+                {level}
+                {weak && <span className="sr-only"> (focus topic)</span>}
+              </span>
             </li>
           );
         })}
       </ul>
-    </div>
+      {showFocus && topics.some((t) => t.weak) && (
+        <p className="flex items-center gap-2 text-meta text-fg-muted">
+          <span aria-hidden className="size-2.5 rounded-sm bg-warn" /> Focus topics: the weakest, and where practice is aimed.
+        </p>
+      )}
+    </section>
   );
 }

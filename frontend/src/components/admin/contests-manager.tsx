@@ -187,7 +187,7 @@ export function ContestsManager() {
 
   if (loading) {
     return (
-      <div className="p-12 text-center font-mono text-xs text-fg-muted animate-pulse">
+      <div className="p-12 text-center tabular-nums text-xs text-fg-muted animate-pulse">
         Loading contests and seasons...
       </div>
     );
@@ -198,8 +198,8 @@ export function ContestsManager() {
       {/* Forms Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Register Contest Form */}
-        <div className="rounded-2xl border border-foreground/10 bg-card/80 p-5 backdrop-blur-md space-y-4">
-          <div className="border-b border-foreground/10 pb-3">
+        <div className="rounded-panel border border-border bg-surface p-5 space-y-4">
+          <div className="border-b border-border pb-3">
             <h3 className="text-base font-bold text-foreground flex items-center gap-2">
               <Trophy className="size-4 text-primary" />
               Register Club Contest
@@ -211,7 +211,7 @@ export function ContestsManager() {
 
           <form onSubmit={handleCreateContest} className="space-y-3">
             {contestError && (
-              <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-2.5 text-xs text-rose-400">
+              <div className="rounded-control bg-bad/10 border border-bad/20 p-2.5 text-xs text-bad">
                 {contestError}
               </div>
             )}
@@ -219,7 +219,7 @@ export function ContestsManager() {
             <div>
               <label
                 htmlFor="cf-contest-id"
-                className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1"
+                className="block text-xs tabular-nums text-fg-muted mb-1"
               >
                 Codeforces Contest ID or link
               </label>
@@ -235,19 +235,19 @@ export function ContestsManager() {
                 }}
                 placeholder="1843, 724781, or codeforces.com/gym/724781"
                 required
-                className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
+                className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1">
+                <label className="block text-xs tabular-nums text-fg-muted mb-1">
                   Contest Kind
                 </label>
                 <select
                   value={kind}
                   onChange={(e) => setKind(e.target.value as ClubContestKind)}
-                  className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
+                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
                 >
                   <option value="OFFICIAL">Official Round</option>
                   <option value="GYM">Gym Contest</option>
@@ -255,7 +255,7 @@ export function ContestsManager() {
                   <option value="GROUP">Group Round</option>
                 </select>
                 {parseInt(cfContestId, 10) >= GYM_ID_FLOOR && (
-                  <p className="mt-1 text-[10px] text-fg-muted">
+                  <p className="mt-1 text-xs text-fg-muted">
                     Gym, mashup and group contests are read with the club&apos;s Codeforces API key. For a
                     private gym, the key&apos;s account must be a manager of the gym.
                   </p>
@@ -263,13 +263,13 @@ export function ContestsManager() {
               </div>
 
               <div>
-                <label className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1">
+                <label className="block text-xs tabular-nums text-fg-muted mb-1">
                   Championship Season
                 </label>
                 <select
                   value={selectedSeasonId}
                   onChange={(e) => setSelectedSeasonId(e.target.value)}
-                  className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
+                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
                 >
                   <option value="">None (Independent)</option>
                   {seasons.map((s) => (
@@ -284,7 +284,7 @@ export function ContestsManager() {
             <button
               type="submit"
               disabled={isAddingContest}
-              className="w-full rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5"
+              className="w-full rounded-panel bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
             >
               {isAddingContest ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
               {isAddingContest ? "Registering & Syncing..." : "Register Contest"}
@@ -293,10 +293,10 @@ export function ContestsManager() {
         </div>
 
         {/* Create Season Form */}
-        <div className="rounded-2xl border border-foreground/10 bg-card/80 p-5 backdrop-blur-md space-y-4">
-          <div className="border-b border-foreground/10 pb-3">
+        <div className="rounded-panel border border-border bg-surface p-5 space-y-4">
+          <div className="border-b border-border pb-3">
             <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Calendar className="size-4 text-amber-400" />
+              <Calendar className="size-4 text-warn" />
               Create Championship Season
             </h3>
             <p className="text-xs text-fg-muted mt-0.5">
@@ -306,13 +306,13 @@ export function ContestsManager() {
 
           <form onSubmit={handleCreateSeason} className="space-y-3">
             {seasonError && (
-              <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-2.5 text-xs text-rose-400">
+              <div className="rounded-control bg-bad/10 border border-bad/20 p-2.5 text-xs text-bad">
                 {seasonError}
               </div>
             )}
 
             <div>
-              <label className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1">
+              <label className="block text-xs tabular-nums text-fg-muted mb-1">
                 Season Name
               </label>
               <input
@@ -321,13 +321,13 @@ export function ContestsManager() {
                 onChange={(e) => setSeasonName(e.target.value)}
                 placeholder="e.g. Autumn 2026 Championship"
                 required
-                className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
+                className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1">
+                <label className="block text-xs tabular-nums text-fg-muted mb-1">
                   Start Date
                 </label>
                 <input
@@ -335,12 +335,12 @@ export function ContestsManager() {
                   value={startsOn}
                   onChange={(e) => setStartsOn(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
+                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1">
+                <label className="block text-xs tabular-nums text-fg-muted mb-1">
                   End Date
                 </label>
                 <input
@@ -348,13 +348,13 @@ export function ContestsManager() {
                   value={endsOn}
                   onChange={(e) => setEndsOn(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
+                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-nano font-mono uppercase tracking-caps text-fg-muted mb-1">
+              <label className="block text-xs tabular-nums text-fg-muted mb-1">
                 Count Best K Contests (Optional)
               </label>
               <input
@@ -362,14 +362,14 @@ export function ContestsManager() {
                 value={countBest}
                 onChange={(e) => setCountBest(e.target.value)}
                 placeholder="Leave blank to count all contests"
-                className="w-full rounded-xl border border-foreground/10 bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
+                className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={isAddingSeason}
-              className="w-full rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-black hover:bg-amber-400 transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5"
+              className="w-full rounded-panel bg-warn py-2.5 text-xs font-bold text-on-solid hover:bg-warn transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
             >
               {isAddingSeason ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
               {isAddingSeason ? "Creating Season..." : "Create Season"}
@@ -380,14 +380,14 @@ export function ContestsManager() {
 
       {/* Contests Table */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-foreground/10 pb-3">
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <h3 className="text-base font-bold text-foreground">Registered Contests ({contests.length})</h3>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-foreground/10 bg-card/70 shadow-xl">
+        <div className="overflow-x-auto rounded-panel border border-border bg-surface">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-foreground/10 bg-foreground/[0.02] text-nano font-mono uppercase tracking-caps text-fg-muted">
+              <tr className="border-b border-border bg-surface-2 text-xs tabular-nums text-fg-muted">
                 <th className="py-3 px-4">Contest</th>
                 <th className="py-3 px-3">Kind</th>
                 <th className="py-3 px-3">Season</th>
@@ -396,7 +396,7 @@ export function ContestsManager() {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-foreground/5 font-mono">
+            <tbody className="divide-y divide-hairline tabular-nums">
               {contests.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-fg-muted">
@@ -405,7 +405,7 @@ export function ContestsManager() {
                 </tr>
               ) : (
                 contests.map((c) => (
-                  <tr key={c.id} className="hover:bg-foreground/[0.02] transition-colors">
+                  <tr key={c.id} className="hover:bg-surface-2 transition-colors">
                     <td className="py-3 px-4">
                       <div className="font-sans font-medium text-foreground flex items-center gap-1.5">
                         {c.name}
@@ -415,16 +415,16 @@ export function ContestsManager() {
                           </a>
                         )}
                       </div>
-                      <div className="text-[11px] text-fg-muted">CF #{c.cfContestId}</div>
+                      <div className="text-xs text-fg-muted">CF #{c.cfContestId}</div>
                     </td>
                     <td className="py-3 px-3">
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-foreground/5 border border-foreground/10 text-fg-muted">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-surface-2 border border-border text-fg-muted">
                         {c.kind}
                       </span>
                     </td>
                     <td className="py-3 px-3 text-fg-muted">{c.seasonName || "—"}</td>
                     <td className="py-3 px-3 text-center text-foreground tabular-nums">{c.participantCount}</td>
-                    <td className="py-3 px-3 text-fg-subtle text-[11px]">
+                    <td className="py-3 px-3 text-fg-subtle text-xs">
                       {c.lastSyncedAt ? serverDate(c.lastSyncedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Never"}
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
@@ -432,7 +432,7 @@ export function ContestsManager() {
                         type="button"
                         onClick={() => handleSyncContest(c.id)}
                         disabled={syncingId === c.id}
-                        className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] text-primary hover:bg-primary/20 transition-all disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-control border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs text-primary hover:bg-primary/20 transition-all disabled:opacity-50"
                       >
                         <RefreshCw className={`size-3 ${syncingId === c.id ? "animate-spin" : ""}`} />
                         Sync
@@ -440,7 +440,7 @@ export function ContestsManager() {
                       <button
                         type="button"
                         onClick={() => handleDeleteContest(c.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-400 hover:bg-rose-500/20 transition-all"
+                        className="inline-flex items-center gap-1 rounded-control border border-bad/30 bg-bad/10 px-2.5 py-1 text-xs text-bad hover:bg-bad/20 transition-all"
                       >
                         <Trash2 className="size-3" />
                       </button>
@@ -455,21 +455,21 @@ export function ContestsManager() {
 
       {/* Seasons Table */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-foreground/10 pb-3">
+        <div className="flex items-center justify-between border-b border-border pb-3">
           <h3 className="text-base font-bold text-foreground">Championship Seasons ({seasons.length})</h3>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border border-foreground/10 bg-card/70 shadow-xl">
+        <div className="overflow-x-auto rounded-panel border border-border bg-surface">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-foreground/10 bg-foreground/[0.02] text-nano font-mono uppercase tracking-caps text-fg-muted">
+              <tr className="border-b border-border bg-surface-2 text-xs tabular-nums text-fg-muted">
                 <th className="py-3 px-4">Season</th>
                 <th className="py-3 px-3">Timeline</th>
                 <th className="py-3 px-3">Rule</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-foreground/5 font-mono">
+            <tbody className="divide-y divide-hairline tabular-nums">
               {seasons.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-8 text-center text-fg-muted">
@@ -478,25 +478,25 @@ export function ContestsManager() {
                 </tr>
               ) : (
                 seasons.map((s) => (
-                  <tr key={s.id} className="hover:bg-foreground/[0.02] transition-colors">
+                  <tr key={s.id} className="hover:bg-surface-2 transition-colors">
                     <td className="py-3 px-4 font-sans font-medium text-foreground">{s.name}</td>
                     <td className="py-3 px-3 text-fg-muted">
                       {s.startsOn} to {s.endsOn}
                     </td>
-                    <td className="py-3 px-3 text-amber-300">
+                    <td className="py-3 px-3 text-warn">
                       {s.countBest != null ? `Best ${s.countBest}` : "All Counted"}
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
                       <Link
                         href={`/contests/seasons/${s.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-foreground/10 bg-foreground/5 px-2.5 py-1 text-[11px] text-foreground hover:bg-foreground/10 transition-all"
+                        className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-2 px-2.5 py-1 text-xs text-foreground hover:bg-surface-2 transition-all"
                       >
                         Standings
                       </Link>
                       <button
                         type="button"
                         onClick={() => handleDeleteSeason(s.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-400 hover:bg-rose-500/20 transition-all"
+                        className="inline-flex items-center gap-1 rounded-control border border-bad/30 bg-bad/10 px-2.5 py-1 text-xs text-bad hover:bg-bad/20 transition-all"
                       >
                         <Trash2 className="size-3" />
                       </button>

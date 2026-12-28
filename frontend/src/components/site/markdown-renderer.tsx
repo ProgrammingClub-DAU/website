@@ -1,45 +1,32 @@
-"use client";
-
-import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
-import { Check, Copy } from "lucide-react";
 
-interface MarkdownRendererProps {
-  content: string;
-  className?: string;
-}
+import { CodeBlock } from "@/components/site/code-block";
+import { cn } from "@/lib/utils";
 
-export function MarkdownRenderer({ content, className = "" }: MarkdownRendererProps) {
+/**
+ * A post's Markdown, with tables, maths and code.
+ *
+ * Has no "use client", so a published post is turned into HTML on the server and
+ * readers never download the Markdown and maths libraries. The editor's preview
+ * imports the same component into the browser.
+ *
+ * The page's own title is the only h1, so a post's "# Heading" becomes an h2.
+ */
+export function MarkdownRenderer({ content, className }: { content: string; className?: string }) {
   return (
-    <div className={`prose prose-invert max-w-none text-foreground text-sm leading-relaxed ${className}`}>
+    <div className={cn("max-w-none text-base leading-7 text-foreground [&>:first-child]:mt-0", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
         components={{
-          h1: ({ children }) => (
-            <h1 className="text-2xl font-bold tracking-tight text-foreground mt-8 mb-4 border-b border-foreground/10 pb-2">
-              {children}
-            </h1>
-          ),
-          h2: ({ children }) => (
-            <h2 className="text-xl font-bold tracking-tight text-foreground mt-6 mb-3 border-b border-foreground/5 pb-1">
-              {children}
-            </h2>
-          ),
-          h3: ({ children }) => (
-            <h3 className="text-lg font-bold text-foreground mt-5 mb-2">
-              {children}
-            </h3>
-          ),
-          p: ({ children }) => (
-            <p className="my-3 text-fg-muted leading-7">
-              {children}
-            </p>
-          ),
+          h1: ({ children }) => <h2 className="mt-10 mb-3 text-2xl leading-tight font-bold">{children}</h2>,
+          h2: ({ children }) => <h3 className="mt-9 mb-3 text-xl leading-snug font-bold">{children}</h3>,
+          h3: ({ children }) => <h4 className="mt-7 mb-2 text-lead font-bold">{children}</h4>,
+          p: ({ children }) => <p className="my-4 text-pretty">{children}</p>,
           a: ({ href, children }) => {
             const isExternal = href?.startsWith("http");
             return (
@@ -47,41 +34,41 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
                 href={href}
                 target={isExternal ? "_blank" : undefined}
                 rel={isExternal ? "noreferrer noopener" : undefined}
-                className="text-primary hover:underline font-medium transition-colors"
+                className="font-medium text-primary underline underline-offset-4 hover:decoration-2"
               >
                 {children}
               </a>
             );
           },
           blockquote: ({ children }) => (
-            <blockquote className="my-4 border-l-2 border-primary/60 bg-foreground/[0.02] py-2 px-4 italic text-fg-muted rounded-r-xl">
+            <blockquote className="my-5 border-l-3 border-primary pl-5 text-fg-muted">
               {children}
             </blockquote>
           ),
           ul: ({ children }) => (
-            <ul className="my-3 list-disc pl-5 space-y-1 text-fg-muted">
+            <ul className="my-4 list-disc space-y-1.5 pl-6">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="my-3 list-decimal pl-5 space-y-1 text-fg-muted">
+            <ol className="my-4 list-decimal space-y-1.5 pl-6">
               {children}
             </ol>
           ),
           table: ({ children }) => (
-            <div className="my-5 overflow-x-auto rounded-xl border border-foreground/10 bg-card/70 shadow-md">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="my-6 overflow-x-auto rounded-panel border border-border">
+              <table className="w-full text-left text-sm">
                 {children}
               </table>
             </div>
           ),
           th: ({ children }) => (
-            <th className="py-2.5 px-3 border-b border-foreground/10 bg-foreground/[0.03] font-mono uppercase tracking-caps text-nano text-fg-muted">
+            <th className="border-b border-border bg-surface-2 px-3 py-2.5 font-semibold">
               {children}
             </th>
           ),
           td: ({ children }) => (
-            <td className="py-2.5 px-3 border-b border-foreground/5 text-fg-muted">
+            <td className="border-b border-hairline px-3 py-2.5">
               {children}
             </td>
           ),
@@ -90,7 +77,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
             if (isInline) {
               return (
                 <code
-                  className="rounded bg-foreground/10 px-1.5 py-0.5 font-mono text-[13px] text-amber-300"
+                  className="rounded-sm bg-surface-3 px-1.5 py-0.5 font-mono text-[0.9em]"
                   {...props}
                 >
                   {children}
@@ -103,38 +90,6 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       >
         {content}
       </ReactMarkdown>
-    </div>
-  );
-}
-
-function CodeBlock({ children, className }: { children: string; className?: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(children.replace(/\n$/, ""));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const language = className?.replace(/language-/, "") || "";
-
-  return (
-    <div className="relative my-4 rounded-xl border border-foreground/10 bg-surface-3 overflow-hidden group">
-      <div className="flex items-center justify-between border-b border-foreground/5 bg-foreground/[0.02] px-4 py-1.5 text-nano font-mono text-fg-subtle">
-        <span>{language ? language.toUpperCase() : "CODE"}</span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1 hover:text-foreground transition-colors"
-          title="Copy code"
-        >
-          {copied ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
-          <span>{copied ? "Copied" : "Copy"}</span>
-        </button>
-      </div>
-      <pre className="p-4 overflow-x-auto text-xs font-mono leading-relaxed text-slate-200">
-        <code>{children}</code>
-      </pre>
     </div>
   );
 }

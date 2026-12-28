@@ -70,7 +70,7 @@ export function GoogleSignInButton({ onCredential, busy, busyLabel }: GoogleSign
           theme: "filled_black",
           size: "large",
           text: "continue_with",
-          shape: "pill",
+          shape: "rectangular",
           logo_alignment: "left",
           // Google wants a pixel width, so the container is measured. Clamped
           // because it rejects anything wider than 400, and anything under
@@ -99,7 +99,7 @@ export function GoogleSignInButton({ onCredential, busy, busyLabel }: GoogleSign
     return (
       <div
         role="alert"
-        className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-center font-mono text-xs text-destructive"
+        className="rounded-control bg-bad/10 p-3 text-sm text-bad"
       >
         {message}
       </div>
@@ -108,11 +108,11 @@ export function GoogleSignInButton({ onCredential, busy, busyLabel }: GoogleSign
 
   return (
     <div className="relative flex min-h-[44px] w-full items-center justify-center">
-      <div ref={containerRef} className="flex w-full justify-center" aria-hidden={busy} />
+      <div ref={containerRef} className="flex w-full" aria-hidden={busy} />
 
       {busy && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-pill bg-surface-2/85 font-mono text-xs text-fg-muted">
-          {busyLabel ?? "Signing in..."}
+        <div className="absolute inset-0 flex items-center justify-center rounded-control bg-surface-2 text-sm text-fg-muted">
+          {busyLabel ?? "Signing in…"}
         </div>
       )}
     </div>

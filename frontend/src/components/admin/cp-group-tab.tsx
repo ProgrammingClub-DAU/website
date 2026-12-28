@@ -156,7 +156,7 @@ export function CpGroupTab() {
 
   if (error) {
     return (
-      <div role="alert" className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-sm text-rose-700 dark:text-rose-200">
+      <div role="alert" className="rounded-panel border border-bad/30 bg-bad/10 p-6 text-sm text-bad">
         {error}
       </div>
     );
@@ -188,7 +188,7 @@ export function CpGroupTab() {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-control bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary-hover"
+          className="inline-flex items-center justify-center gap-2 rounded-control bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
         >
           <Plus className="size-4" aria-hidden />
           Add students
@@ -196,7 +196,7 @@ export function CpGroupTab() {
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
+        <div className="rounded-panel border border-dashed border-border bg-surface px-6 py-16 text-center">
           <Users className="mx-auto size-10 text-fg-subtle" aria-hidden />
           <p className="mt-3 text-base font-semibold text-foreground">No students in the group yet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-fg-muted">
@@ -241,9 +241,9 @@ export function CpGroupTab() {
               label="Active this week"
               value={`${overview.active}/${inBatch.length}`}
               hint={
-                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2">
                   <span
-                    className="block h-full rounded-full bg-emerald-500"
+                    className="block h-full rounded-full bg-ok"
                     style={{ width: `${inBatch.length ? (overview.active / inBatch.length) * 100 : 0}%` }}
                   />
                 </span>
@@ -253,18 +253,18 @@ export function CpGroupTab() {
               type="button"
               onClick={() => setStatus(status === "inactive" ? "all" : "inactive")}
               className={cn(
-                "rounded-2xl border p-4 text-left transition-colors",
+                "rounded-panel border p-4 text-left transition-colors",
                 overview.idle > 0
-                  ? "border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15"
-                  : "border-border bg-card/70 hover:bg-surface-2"
+                  ? "border-warn/40 bg-warn/10 hover:bg-warn/15"
+                  : "border-border bg-surface hover:bg-surface-2"
               )}
             >
               <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
-                <AlertTriangle className={cn("size-3.5", overview.idle > 0 && "text-amber-600 dark:text-amber-400")} aria-hidden />
+                <AlertTriangle className={cn("size-3.5", overview.idle > 0 && "text-warn")} aria-hidden />
                 Need a nudge
               </p>
-              <p className="mt-1 font-mono text-2xl font-black tabular-nums text-foreground">{overview.idle}</p>
-              <p className="mt-0.5 text-[11px] text-fg-muted">
+              <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">{overview.idle}</p>
+              <p className="mt-0.5 text-xs text-fg-muted">
                 {status === "inactive" ? "Showing them · click to show all" : "No activity in 7+ days · click to show"}
               </p>
             </button>
@@ -280,7 +280,7 @@ export function CpGroupTab() {
                   onClick={() => setStatus(s)}
                   className={cn(
                     "rounded-[6px] px-3 py-1.5 transition-colors",
-                    status === s ? "bg-card text-foreground shadow-xs" : "text-fg-muted hover:text-foreground"
+                    status === s ? "bg-surface text-foreground" : "text-fg-muted hover:text-foreground"
                   )}
                 >
                   {s === "inactive" ? "Need a nudge" : s === "active" ? "Active" : "Everyone"}
@@ -294,7 +294,7 @@ export function CpGroupTab() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search name, email or handle"
-                className="w-full rounded-control border border-border bg-card py-2 pr-3 pl-9 text-sm text-foreground placeholder:text-fg-subtle focus:border-primary focus:outline-none"
+                className="w-full rounded-control border border-border bg-surface py-2 pr-3 pl-9 text-sm text-foreground placeholder:text-fg-subtle focus:border-primary focus:outline-none"
               />
             </label>
           </div>
@@ -302,7 +302,7 @@ export function CpGroupTab() {
           {/* Phones: a card per student. The table needs a wide screen. */}
           <ul className="space-y-3 md:hidden">
             {shown.length === 0 ? (
-              <li className="rounded-2xl border border-border bg-card/70 px-4 py-10 text-center text-sm text-fg-muted">
+              <li className="rounded-panel border border-border bg-surface px-4 py-10 text-center text-sm text-fg-muted">
                 No students match these filters.
               </li>
             ) : (
@@ -311,10 +311,10 @@ export function CpGroupTab() {
           </ul>
 
           {/* Table */}
-          <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card/70 md:block">
+          <div className="hidden overflow-x-auto rounded-panel border border-border bg-surface md:block">
             <table className="w-full min-w-[980px] border-collapse text-sm">
               <thead>
-                <tr className="border-b border-border text-[11px] tracking-caps text-fg-muted uppercase">
+                <tr className="border-b border-border text-xs text-fg-muted">
                   <th rowSpan={2} className="px-4 py-2 text-left font-medium">
                     <SortButton k="name" sort={sort} onSort={toggleSort}>Student</SortButton>
                   </th>
@@ -324,7 +324,7 @@ export function CpGroupTab() {
                   <th colSpan={3} className="border-l border-border px-2 pt-2 text-center font-semibold text-primary">
                     Codeforces solved
                   </th>
-                  <th colSpan={3} className="border-l border-border px-2 pt-2 text-center font-semibold text-amber-700 dark:text-amber-400">
+                  <th colSpan={3} className="border-l border-border px-2 pt-2 text-center font-semibold text-warn">
                     LeetCode solved
                   </th>
                   <th rowSpan={2} className="border-l border-border px-3 py-2 text-left font-medium">
@@ -338,7 +338,7 @@ export function CpGroupTab() {
                   </th>
                   <th rowSpan={2} aria-label="Open" />
                 </tr>
-                <tr className="border-b border-border text-[11px] text-fg-muted">
+                <tr className="border-b border-border text-xs text-fg-muted">
                   {(["cf7", "cf30", "cfAll", "lc7", "lc30", "lcAll"] as const).map((k, i) => (
                     <th key={k} className={cn("px-2 pb-2 text-right font-medium", i % 3 === 0 && "border-l border-border")}>
                       <SortButton k={k} sort={sort} onSort={toggleSort} align="right">
@@ -364,7 +364,7 @@ export function CpGroupTab() {
                       <tr
                         key={r.userId}
                         onClick={() => router.push(href)}
-                        className="cursor-pointer border-b border-hairline transition-colors last:border-0 hover:bg-surface-2/70"
+                        className="cursor-pointer border-b border-hairline transition-colors last:border-0 hover:bg-surface-2"
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
@@ -378,7 +378,7 @@ export function CpGroupTab() {
                                 <span className="truncate">{r.name}</span>
                                 {r.hasNotes && <NotebookPen className="size-3 shrink-0 text-fg-subtle" aria-label="Has notes" />}
                               </Link>
-                              <p className="truncate font-mono text-[11px] text-fg-subtle">
+                              <p className="truncate tabular-nums text-xs text-fg-subtle">
                                 {r.codeforcesHandle ? `CF @${r.codeforcesHandle}` : "No CF"}
                                 {" · "}
                                 {r.leetcodeHandle ? `LC @${r.leetcodeHandle}` : "No LC"}
@@ -387,7 +387,7 @@ export function CpGroupTab() {
                           </div>
                         </td>
                         <td className="px-2 py-3">
-                          <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                          <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 tabular-nums text-xs font-semibold text-primary">
                             {r.batchYear}
                           </span>
                         </td>
@@ -397,21 +397,21 @@ export function CpGroupTab() {
                         <Num value={r.lcSolved7d} strong border />
                         <Num value={r.lcSolved30d} />
                         <Num value={r.lcSolvedAll} muted />
-                        <td className="border-l border-hairline px-3 py-3 font-mono text-xs">
+                        <td className="border-l border-hairline px-3 py-3 tabular-nums text-xs">
                           <RatingLine label="CF" rating={r.cfRating} change={r.cfRatingChange30d} />
                           <RatingLine label="LC" rating={r.lcRating} change={r.lcRatingChange30d} />
                         </td>
-                        <td className="px-2 py-3 text-right font-mono tabular-nums text-foreground">{r.contests30d}</td>
+                        <td className="px-2 py-3 text-right tabular-nums text-foreground">{r.contests30d}</td>
                         <td className="px-3 py-3">
                           <span
                             className={cn(
                               "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
                               idle
-                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                                : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                ? "bg-warn/15 text-warn"
+                                : "bg-ok/15 text-ok"
                             )}
                           >
-                            <span className={cn("size-1.5 rounded-full", idle ? "bg-amber-500" : "bg-emerald-500")} />
+                            <span className={cn("size-1.5 rounded-full", idle ? "bg-warn" : "bg-ok")} />
                             {lastActiveText(days)}
                           </span>
                         </td>
@@ -425,7 +425,7 @@ export function CpGroupTab() {
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-fg-subtle">
+          <p className="text-xs text-fg-subtle">
             Codeforces counts distinct problems from regular contests (no gym). LeetCode counts the rise in
             each student&apos;s total since that day; &quot;—&quot; means no handle, or tracking doesn&apos;t
             reach back that far yet. Click a student for their full page.
@@ -450,13 +450,13 @@ function StudentCard({ row: r }: { row: CpGroupMemberRow }) {
   const idle = needsNudge(days);
   const cell = (label: string, value: number | null) => (
     <span className="flex flex-col items-center">
-      <span className="font-mono text-base font-bold tabular-nums text-foreground">{value ?? "—"}</span>
-      <span className="text-[10px] text-fg-subtle">{label}</span>
+      <span className="tabular-nums text-base font-bold text-foreground">{value ?? "—"}</span>
+      <span className="text-xs text-fg-subtle">{label}</span>
     </span>
   );
   return (
     <li>
-      <Link href={`/admin/cp-practice/${r.userId}`} className="block rounded-2xl border border-border bg-card/70 p-4 transition-colors hover:bg-surface-2/70">
+      <Link href={`/admin/cp-practice/${r.userId}`} className="block rounded-panel border border-border bg-surface p-4 transition-colors hover:bg-surface-2">
         <div className="flex items-center gap-3">
           <Avatar name={r.name} url={r.avatarUrl} />
           <div className="min-w-0 flex-1">
@@ -464,30 +464,30 @@ function StudentCard({ row: r }: { row: CpGroupMemberRow }) {
               {r.name}
               {r.hasNotes && <NotebookPen className="size-3 shrink-0 text-fg-subtle" aria-label="Has notes" />}
             </p>
-            <p className="text-[11px] text-fg-subtle">
+            <p className="text-xs text-fg-subtle">
               Batch {r.batchYear} · {r.contests30d} contest{r.contests30d === 1 ? "" : "s"} in 30d
             </p>
           </div>
           <span
             className={cn(
-              "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-              idle ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+              "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
+              idle ? "bg-warn/15 text-warn" : "bg-ok/15 text-ok"
             )}
           >
             {lastActiveText(days)}
           </span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-primary/5 p-2">
-            <p className="mb-1 text-center text-[10px] font-semibold tracking-caps text-primary uppercase">Codeforces</p>
+          <div className="rounded-panel bg-primary/5 p-2">
+            <p className="mb-1 text-center text-xs font-semibold text-primary">Codeforces</p>
             <div className="grid grid-cols-3">
               {cell("7d", r.codeforcesHandle ? r.cfSolved7d : null)}
               {cell("30d", r.codeforcesHandle ? r.cfSolved30d : null)}
               {cell("All", r.codeforcesHandle ? r.cfSolvedAll : null)}
             </div>
           </div>
-          <div className="rounded-xl bg-amber-500/5 p-2">
-            <p className="mb-1 text-center text-[10px] font-semibold tracking-caps text-amber-700 uppercase dark:text-amber-400">LeetCode</p>
+          <div className="rounded-panel bg-warn/5 p-2">
+            <p className="mb-1 text-center text-xs font-semibold text-warn">LeetCode</p>
             <div className="grid grid-cols-3">
               {cell("7d", r.lcSolved7d)}
               {cell("30d", r.lcSolved30d)}
@@ -513,7 +513,7 @@ function BatchPill({ active, onClick, label, count }: { active: boolean; onClick
       )}
     >
       {label}
-      <span className={cn("rounded-full px-1.5 font-mono text-[10px]", active ? "bg-primary-foreground/20" : "bg-foreground/10")}>
+      <span className={cn("rounded-full px-1.5 tabular-nums text-xs", active ? "bg-primary-foreground/20" : "bg-surface-2")}>
         {count}
       </span>
     </button>
@@ -532,13 +532,13 @@ function StatCard({
   hint: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-card/70 p-4">
+    <div className="rounded-panel border border-border bg-surface p-4">
       <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
         <Icon className="size-3.5 text-primary" />
         {label}
       </p>
-      <p className="mt-1 font-mono text-2xl font-black tabular-nums text-foreground">{value}</p>
-      <div className="mt-0.5 text-[11px] text-fg-muted">{hint}</div>
+      <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">{value}</p>
+      <div className="mt-0.5 text-xs text-fg-muted">{hint}</div>
     </div>
   );
 }
@@ -562,7 +562,7 @@ function SortButton({
       type="button"
       onClick={() => onSort(k)}
       className={cn(
-        "inline-flex items-center gap-1 uppercase transition-colors hover:text-foreground",
+        "inline-flex items-center gap-1 transition-colors hover:text-foreground",
         align === "right" && "flex-row-reverse",
         active && "text-foreground"
       )}
@@ -577,7 +577,7 @@ function Num({ value, strong, muted, border }: { value: number | null; strong?: 
   return (
     <td
       className={cn(
-        "px-2 py-3 text-right font-mono tabular-nums",
+        "px-2 py-3 text-right tabular-nums",
         border && "border-l border-hairline",
         strong ? "font-bold text-foreground" : muted ? "text-fg-subtle" : "text-fg-muted"
       )}
@@ -594,7 +594,7 @@ function RatingLine({ label, rating, change }: { label: string; rating: number |
       <span className="text-fg-subtle">{label} </span>
       <span className="font-semibold text-foreground">{rating}</span>
       {change != null && change !== 0 && (
-        <span className={cn("ml-1", change > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+        <span className={cn("ml-1", change > 0 ? "text-ok" : "text-bad")}>
           {signed(change)}
         </span>
       )}
@@ -740,7 +740,7 @@ function AddStudentsSheet({
                 value={groupBatch}
                 onChange={(e) => setGroupBatch(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 placeholder="e.g. 2029"
-                className="w-28 rounded-control border border-border bg-card px-3 py-2 font-mono text-sm text-foreground focus:border-primary focus:outline-none"
+                className="w-28 rounded-control border border-border bg-surface px-3 py-2 tabular-nums text-sm text-foreground focus:border-primary focus:outline-none"
               />
               {batches.map((b) => (
                 <button
@@ -748,7 +748,7 @@ function AddStudentsSheet({
                   type="button"
                   onClick={() => setGroupBatch(String(b))}
                   className={cn(
-                    "rounded-full border px-2.5 py-1 font-mono text-xs",
+                    "rounded-full border px-2.5 py-1 tabular-nums text-xs",
                     groupBatch === String(b)
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border text-fg-muted hover:text-foreground"
@@ -768,14 +768,14 @@ function AddStudentsSheet({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search name, email, handle"
-                className="w-full rounded-control border border-border bg-card py-2 pr-3 pl-9 text-sm text-foreground focus:border-primary focus:outline-none"
+                className="w-full rounded-control border border-border bg-surface py-2 pr-3 pl-9 text-sm text-foreground focus:border-primary focus:outline-none"
               />
             </label>
             <select
               value={profileBatch}
               onChange={(e) => setProfileBatch(e.target.value)}
               aria-label="Profile batch"
-              className="rounded-control border border-border bg-card px-2 py-2 text-sm text-foreground"
+              className="rounded-control border border-border bg-surface px-2 py-2 text-sm text-foreground"
             >
               <option value="any">Any profile batch</option>
               {profileBatches.map((y) => (
@@ -799,7 +799,7 @@ function AddStudentsSheet({
 
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {loadError ? (
-            <li className="p-5 text-sm text-rose-600">{loadError}</li>
+            <li className="p-5 text-sm text-bad">{loadError}</li>
           ) : !users ? (
             <li className="flex items-center gap-2 p-5 text-sm text-fg-muted">
               <Loader2 className="size-4 animate-spin" aria-hidden /> Loading students…
@@ -811,17 +811,17 @@ function AddStudentsSheet({
               const inGroup = memberBatch.get(u.id);
               return (
                 <li key={u.id}>
-                  <label className="flex cursor-pointer items-center gap-3 border-b border-hairline px-5 py-2.5 hover:bg-surface-2/70">
+                  <label className="flex cursor-pointer items-center gap-3 border-b border-hairline px-5 py-2.5 hover:bg-surface-2">
                     <input type="checkbox" checked={selected.has(u.id)} onChange={() => toggle(u.id)} />
                     <Avatar name={u.name} url={u.avatarUrl} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-foreground">{u.name}</span>
-                      <span className="block truncate text-[11px] text-fg-subtle">
+                      <span className="block truncate text-xs text-fg-subtle">
                         {u.email}
                         {u.codeforcesHandle && ` · CF @${u.codeforcesHandle}`}
                       </span>
                     </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5 font-mono text-[10px] text-fg-subtle">
+                    <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums text-xs text-fg-subtle">
                       {u.batchYear && <span>Profile {u.batchYear}</span>}
                       {inGroup && <span className="font-semibold text-primary">In group · {inGroup}</span>}
                     </span>

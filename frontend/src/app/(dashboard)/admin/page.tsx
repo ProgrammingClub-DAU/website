@@ -49,14 +49,14 @@ export default function AdminDashboardPage() {
   if (!isAuthenticated) {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-center">
-        <ShieldAlert className="size-10 text-amber-500" />
+        <ShieldAlert className="size-10 text-warn" />
         <h2 className="text-lg font-bold">Authentication Required</h2>
         <p className="text-xs text-fg-muted max-w-sm">
           Please log in with an administrator account to access this dashboard.
         </p>
         <Link
           href="/login"
-          className="mt-2 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow"
+          className="mt-2 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
         >
           Sign In
         </Link>
@@ -67,7 +67,7 @@ export default function AdminDashboardPage() {
   if (user?.role !== "ROLE_ADMIN") {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-center">
-        <ShieldAlert className="size-10 text-red-500" />
+        <ShieldAlert className="size-10 text-bad" />
         <h2 className="text-lg font-bold">Access Denied</h2>
         <p className="text-xs text-fg-muted max-w-sm">
           You do not have administrative privileges to view this page.

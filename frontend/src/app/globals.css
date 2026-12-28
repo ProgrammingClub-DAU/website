@@ -4,44 +4,31 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * The club's design tokens. FRONTEND.md explains the choices.
+ *
+ * Two colours, from the club's mark and its opposite.
+ *   Navy (#002060 in the logo) is the ground, the text and the feature panel; a
+ *   clearer blue of the same hue (--primary) is links and what is selected.
+ *   Gold (--action) is the one thing to do on a screen. --medal is first place.
+ * The Codeforces rank colours (--cf-*) are data. They mark a rating and nothing else.
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-space-grotesk);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  /* Code only. Numbers use tabular figures in the text face instead. */
+  --font-mono: var(--font-code), ui-monospace, "Cascadia Code", Consolas, monospace;
 
-  /* Type scale.
-   *
-   * These six replace 97 hand-written `text-[Npx]` values spread over 25 files,
-   * which had drifted into five near-identical sizes — 9, 10, 11, 13px and a
-   * lone 0.8rem that was 12.8px for no reason anyone recorded.
-   *
-   * Size only. Tracking is deliberately NOT bolted on here: 11px carries both
-   * the uppercase mono labels, which need generous letterspacing, and the
-   * sentence-case stat captions under the leaderboard numbers, which need
-   * none. Pairing the two would letterspace "Total Solved" to match an eyebrow.
-   * The `--tracking-caps-*` pair below is applied to the uppercase labels
-   * instead, so the decision stays with the role rather than the size. */
-  --text-nano: 0.5625rem; /* 9px */
-  --text-micro: 0.625rem; /* 10px */
-  --text-label: 0.6875rem; /* 11px — the dominant label size sitewide */
-  --text-meta: 0.8125rem; /* 13px */
-  --text-body: 0.9375rem; /* 15px */
-  --text-body--line-height: 1.5;
-  --text-lead: 1.0625rem; /* 17px */
-  --text-lead--line-height: 1.45;
-
-  /* Letterspacing for uppercase labels, which is where the real drift was:
-   * 0.06, 0.08, 0.1, 0.12 and 0.14em were all in use, paired with sizes in no
-   * consistent way — the same 11px label sat at 0.08em in one card and 0.12em
-   * in the next. Two steps replace all five, split by the one rule that
-   * actually governs the choice: smaller caps need more air between them.
-   *
-   * Only ever applied alongside `uppercase`. Lowercase text takes neither. */
-  --tracking-caps: 0.1em; /* 11px and up */
-  --tracking-caps-wide: 0.13em; /* 10px and below, and the page eyebrows */
+  /* 12px (text-xs) is the smallest size on the site. */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.5;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.6;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.55;
 
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -50,8 +37,13 @@
   --color-hairline-strong: var(--hairline-strong);
   --color-fg-muted: var(--fg-muted);
   --color-fg-subtle: var(--fg-subtle);
-  --color-glass: var(--glass);
-  --color-glass-hi: var(--glass-hi);
+
+  /* What a state means, not what it looks like. */
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
+  --color-on-solid: var(--on-solid);
 
   --color-cf-newbie: var(--cf-newbie);
   --color-cf-pupil: var(--cf-pupil);
@@ -64,319 +56,136 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--bad);
+  --color-accent-foreground: var(--foreground);
+  --color-accent: var(--surface-2);
+  --color-muted-foreground: var(--fg-muted);
+  --color-muted: var(--surface-2);
+  --color-secondary-foreground: var(--foreground);
+  --color-secondary: var(--surface-2);
+  --color-primary-foreground: var(--on-solid);
   --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-on-action: var(--on-action);
+  --color-medal: var(--medal);
+  --color-feature: var(--feature);
+  --color-on-feature: var(--on-feature);
+  --color-on-feature-muted: var(--on-feature-muted);
+  --color-popover-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-card: var(--surface);
 
-  --radius-control: 8px;
+  /* Controls are tighter than the panels that hold them. */
+  --radius-control: 7px;
   --radius-panel: 12px;
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 7px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
 
-  /* Theme-aware: a fixed dark shadow blooms black over the light palette. */
-  --shadow-panel: var(--shadow-panel-color);
-
-  --animate-rise: rise 0.6s ease both;
-  --animate-pulse-ring: pulse-ring 2.4s ease-in-out infinite;
-  /* StarBorder ships its keyframes as a Tailwind v3 `tailwind.config.js` snippet.
-     This project is v4 CSS-first with no config file, so they are registered here
-     instead. Being CSS animations rather than requestAnimationFrame, the
-     prefers-reduced-motion block at the end of this file already stops them. */
-  --animate-star-movement-bottom: star-movement-bottom linear infinite alternate;
-  --animate-star-movement-top: star-movement-top linear infinite alternate;
-  --animate-float: subtle-float 5s ease-in-out infinite;
-
-  @keyframes subtle-float {
-    0%, 100% {
-      transform: translateY(0px);
-    }
-    50% {
-      transform: translateY(-8px);
-    }
-  }
-
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes star-movement-bottom {
-    0% {
-      transform: translate(0%, 0%);
-      opacity: 1;
-    }
-    100% {
-      transform: translate(-100%, 0%);
-      opacity: 0;
-    }
-  }
-
-  @keyframes star-movement-top {
-    0% {
-      transform: translate(0%, 0%);
-      opacity: 1;
-    }
-    100% {
-      transform: translate(100%, 0%);
-      opacity: 0;
-    }
-  }
-
-  @keyframes pulse-ring {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 var(--primary-soft);
-    }
-    50% {
-      box-shadow: 0 0 0 5px var(--primary-soft);
-    }
-  }
-  /* One dot travelling the whole route — down the spine and out along the
-     branch — then idling until the next batch leaves the head. */
-  @keyframes dot-run {
-    0% {
-      offset-distance: 0%;
-      opacity: 0;
-    }
-    4% {
-      opacity: 1;
-    }
-    32% {
-      opacity: 1;
-    }
-    38% {
-      offset-distance: 100%;
-      opacity: 0;
-    }
-    100% {
-      offset-distance: 100%;
-      opacity: 0;
-    }
-  }
+  /* Only for things that float: menus, dialogs, toasts. */
+  --shadow-float: var(--shadow-float-value);
 }
 
-/* Light theme. Dark is the designed default, but both are supported. */
 :root {
-  --radius: 0.625rem;
+  --background: #f5f6f9;
+  --foreground: #071a45;
+  --surface: #ffffff;
+  --surface-2: #eaeef7;
+  --surface-3: #dce3f2;
 
-  --background: #ffffff;
-  --foreground: #08090a;
-  --surface: #fbfbfc;
-  --surface-2: #f1f2f4;
-  --surface-3: #f6f7f8;
+  --hairline: rgb(22 48 110 / 0.1);
+  --hairline-strong: rgb(22 48 110 / 0.34);
+  --border: rgb(22 48 110 / 0.17);
+  --input: rgb(22 48 110 / 0.28);
 
-  --hairline: rgb(9 10 12 / 0.07);
-  --hairline-strong: rgb(9 10 12 / 0.22);
-  --border: rgb(9 10 12 / 0.12);
-  --input: rgb(9 10 12 / 0.12);
+  --fg-muted: #41517a;
+  --fg-subtle: #4f5f87;
 
-  /* Darkened from #6b7075, which measured 4.99:1 on white — under a hundredth
-     above the 4.5:1 floor. That left no headroom at all for muted text sitting
-     on anything but flat background, and the hero's paragraph now sits on a
-     moving one: a single particle bleeding through the halo took it below the
-     floor, and no halo can do better than the text colour's own ceiling. At
-     #5c6167 it is 6.4:1, so there is room to spend. */
-  --fg-muted: #5c6167;
-  --fg-subtle: #5f646b;
+  --primary: #1d4fc4;
 
-  --primary: #5e6ad2;
-  --primary-foreground: #ffffff;
-  --primary-hover: #4c56c0;
-  --primary-soft: rgb(94 106 210 / 0.1);
-  --ring: #5e6ad2;
+  --action: #ffc637;
+  --action-hover: #f7b515;
+  --on-action: #071a45;
+  --medal: #8a5b00;
+  --feature: #002a7a;
+  --on-feature: #ffffff;
+  --on-feature-muted: #c9d7fa;
 
-  --glass: rgb(94 106 210 / 0.07);
-  /* Top edge of a glass panel, one shade softer than --border so the panel reads
-     as catching light from above. It must stay visible: opaque white here is the
-     same colour as the light page background, which made the top border of every
-     glass panel disappear while the other three sides were drawn. */
-  --glass-hi: rgb(9 10 12 / 0.07);
+  --ring: #1d4fc4;
 
-  /* Glass controls. The fill is the only part that changes between the primary
-     and the quiet button, so it is a token per role rather than a variant's
-     hard-coded colour. The CTA fill is a tint of --primary, which keeps the
-     button reading as the primary action now that it is no longer a solid
-     indigo block. */
-  --glass-cta: rgb(94 106 210 / 0.16);
-  --glass-cta-hover: rgb(94 106 210 / 0.24);
-  --glass-quiet: rgb(9 10 12 / 0.03);
-  --glass-quiet-hover: rgb(9 10 12 / 0.06);
-  --glow-control: 0 8px 24px -10px rgb(94 106 210 / 0.6);
-  /* The two lines that make a translucent surface read as glass rather than as
-     a flat tint: a lit top edge, and a shadow that lifts it off the page. */
-  --glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.75);
-  --glass-lift: 0 4px 14px -6px rgb(9 10 12 / 0.28);
+  --ok: #0b7440;
+  --warn: #8a5800;
+  --bad: #bf2230;
+  --info: #0a6596;
+  --on-solid: #ffffff;
 
-  /* BorderGlow's theme switch. Upstream branched on a JS luminance test that
-     only parses hex, so a token always fell through to its dark path. These
-     three are the whole of what that branch decided. On white, an indigo halo
-     at full strength reads as a solid block, hence the damping; and the blend
-     modes that make a glow sit on a dark surface only smear it on a light one. */
-  --glow-fill-blend: normal;
-  --glow-outer-blend: normal;
-  --glow-strength: 0.5;
-  --glow-fill-strength: 0.3;
+  --cf-newbie: #5a6170;
+  --cf-pupil: #0f6b31;
+  --cf-specialist: #00686c;
+  --cf-expert: #2353cc;
+  --cf-candidate: #8a2db8;
+  --cf-master: #944d00;
+  --cf-grandmaster: #bb1c27;
+  --lc-unrated: #5a6170;
+  --lc-knight: #2353cc;
+  --lc-guardian: #8a2db8;
 
-
-  /* Aurora is far more aggressive on a white page than a black one: the same
-     wash that reads as atmosphere in the dark theme is a saturated block here,
-     and the hero's muted paragraph measured 1.06:1 against it. */
-  --aurora-strength: 0.42;
-
-  /* The lattice that sits over Aurora. Literal colours rather than references
-     to the rank tokens: they are read with getComputedStyle and handed to a
-     canvas gradient, and a canvas has no CSS cascade to resolve var() against.
-     They are --cf-specialist and --cf-candidate at reduced alpha. */
-  --dot-field-from: rgb(0 134 139 / 0.7);
-  --dot-field-to: rgb(147 51 196 / 0.55);
-  --dot-field-glow: rgb(94 106 210 / 0.22);
-
-  --card: #fbfbfc;
-  --card-foreground: #08090a;
-  --popover: #ffffff;
-  --popover-foreground: #08090a;
-  --secondary: #f1f2f4;
-  --secondary-foreground: #08090a;
-  --muted: #f1f2f4;
-  --muted-foreground: #6b7075;
-  --accent: #f1f2f4;
-  --accent-foreground: #08090a;
-  --destructive: #dc2626;
-
-  --cf-newbie: #75797e;
-  --cf-pupil: #1e9e4a;
-  --cf-specialist: #00868b;
-  --cf-expert: #2a5fe0;
-  --cf-candidate: #9333c4;
-  --cf-master: #d97706;
-  --cf-grandmaster: #dc2626;
-
-  /* The club gradient is the Codeforces rating ladder, not a palette picked for
-     looking nice: cyan through blue and purple to orange is the progression
-     members are actually climbing. Defined once so every gradient on the site —
-     headings, backgrounds, card glows — is the same idea, and retuning the
-     identity is a one-line change.
-
-     Stops are exposed separately because JS consumers (React Bits components
-     take a colours array) need the list, while CSS consumers want the finished
-     gradient. */
-  /* Cyan, blue, purple — the cool half of the rating ladder. The warm end
-     (--cf-master orange, --cf-grandmaster red) is deliberately left out: nothing
-     else on the site is warm, and against the indigo --primary the orange read as
-     a separate decoration rather than the same identity. These three sit either
-     side of --primary, so headings and buttons look like one family. */
-  --club-gradient-stops: var(--cf-specialist), var(--cf-expert), var(--cf-candidate);
-  --club-gradient: linear-gradient(100deg, var(--club-gradient-stops));
-
-  --nav-bg: rgb(255 255 255 / 0.78);
-  --band: linear-gradient(180deg, #f6f7f8, #ffffff);
-  --shadow-panel-color: 0 20px 50px -24px rgb(9 10 12 / 0.18);
+  --nav-bg: var(--background);
+  --shadow-float-value: 0 16px 40px -12px rgb(12 26 58 / 0.28);
+  color-scheme: light;
 }
 
 .dark {
-  --background: #08090a;
-  --foreground: #f7f8f8;
-  --surface: #111113;
-  --surface-2: #18191b;
-  --surface-3: #131315;
+  --background: #03060d;
+  --foreground: #eef2fb;
+  --surface: #090f1d;
+  --surface-2: #0f182c;
+  --surface-3: #182440;
 
-  --hairline: rgb(255 255 255 / 0.08);
-  --hairline-strong: rgb(255 255 255 / 0.24);
-  --border: rgb(255 255 255 / 0.13);
-  --input: rgb(255 255 255 / 0.13);
+  --hairline: rgb(160 186 240 / 0.12);
+  --hairline-strong: rgb(160 186 240 / 0.38);
+  --border: rgb(160 186 240 / 0.19);
+  --input: rgb(160 186 240 / 0.28);
 
-  --fg-muted: #8a8f98;
-  /* Carries 10–11px label text sitewide, so it has to clear WCAG AA (4.5:1)
-     on both --background and --surface. #62666d only reached 3.4:1. */
-  --fg-subtle: #7a7f87;
+  --fg-muted: #a9b6d3;
+  --fg-subtle: #8a9abf;
 
-  --primary: #5e6ad2;
-  --primary-foreground: #f7f8f8;
-  --primary-hover: #7075e0;
-  --primary-soft: rgb(94 106 210 / 0.16);
-  --ring: #5e6ad2;
+  --primary: #8ab0ff;
 
-  --glass: rgb(255 255 255 / 0.055);
-  --glass-hi: rgb(255 255 255 / 0.14);
+  --action: #ffc637;
+  --action-hover: #ffd566;
+  --on-action: #071a45;
+  --medal: #ffcf57;
+  --feature: #13358a;
+  --on-feature: #ffffff;
+  --on-feature-muted: #d2defc;
 
-  --glass-cta: rgb(94 106 210 / 0.26);
-  --glass-cta-hover: rgb(94 106 210 / 0.38);
-  --glass-quiet: rgb(255 255 255 / 0.055);
-  --glass-quiet-hover: rgb(255 255 255 / 0.1);
-  --glow-control: 0 8px 28px -10px rgb(94 106 210 / 0.85);
-  --glass-sheen: inset 0 1px 0 rgb(255 255 255 / 0.14);
-  --glass-lift: 0 6px 18px -8px rgb(0 0 0 / 0.7);
+  --ring: #8ab0ff;
 
-  --glow-fill-blend: soft-light;
-  --glow-outer-blend: plus-lighter;
-  --glow-strength: 1;
-  --glow-fill-strength: 1;
+  --ok: #56d194;
+  --warn: #ffb066;
+  --bad: #ff8a92;
+  --info: #72c7f2;
+  --on-solid: #03060d;
 
+  --cf-newbie: #a4acbd;
+  --cf-pupil: #4fcb74;
+  --cf-specialist: #2fcfd2;
+  --cf-expert: #7299ff;
+  --cf-candidate: #cf83ea;
+  --cf-master: #ffab5c;
+  --cf-grandmaster: #ff7272;
+  --lc-unrated: #a4acbd;
+  --lc-knight: #7299ff;
+  --lc-guardian: #cf83ea;
 
-  --aurora-strength: 0.7;
-
-  --dot-field-from: rgb(0 194 199 / 0.6);
-  --dot-field-to: rgb(192 102 224 / 0.5);
-  --dot-field-glow: rgb(94 106 210 / 0.4);
-
-  --card: #111113;
-  --card-foreground: #f7f8f8;
-  --popover: #111113;
-  --popover-foreground: #f7f8f8;
-  --secondary: #18191b;
-  --secondary-foreground: #f7f8f8;
-  --muted: #18191b;
-  --muted-foreground: #8a8f98;
-  --accent: #18191b;
-  --accent-foreground: #f7f8f8;
-  --destructive: #ff4d4d;
-
-  --cf-newbie: #9ba1a6;
-  --cf-pupil: #3fbf5f;
-  --cf-specialist: #00c2c7;
-  --cf-expert: #4c7dff;
-  --cf-candidate: #c066e0;
-  --cf-master: #ff9f45;
-  --cf-grandmaster: #ff4d4d;
-
-  /* The club gradient is the Codeforces rating ladder, not a palette picked for
-     looking nice: cyan through blue and purple to orange is the progression
-     members are actually climbing. Defined once so every gradient on the site —
-     headings, backgrounds, card glows — is the same idea, and retuning the
-     identity is a one-line change.
-
-     Stops are exposed separately because JS consumers (React Bits components
-     take a colours array) need the list, while CSS consumers want the finished
-     gradient. */
-  /* Cyan, blue, purple — the cool half of the rating ladder. The warm end
-     (--cf-master orange, --cf-grandmaster red) is deliberately left out: nothing
-     else on the site is warm, and against the indigo --primary the orange read as
-     a separate decoration rather than the same identity. These three sit either
-     side of --primary, so headings and buttons look like one family. */
-  --club-gradient-stops: var(--cf-specialist), var(--cf-expert), var(--cf-candidate);
-  --club-gradient: linear-gradient(100deg, var(--club-gradient-stops));
-
-  --nav-bg: rgb(8 9 10 / 0.72);
-  --band: linear-gradient(180deg, #0b0c0e, #08090a);
-  --shadow-panel-color: 0 24px 60px -20px rgb(0 0 0 / 0.8);
+  --nav-bg: var(--background);
+  --shadow-float-value: 0 20px 48px -12px rgb(0 0 0 / 0.65);
+  color-scheme: dark;
 }
 
 @layer base {
@@ -385,91 +194,32 @@
   }
   html {
     @apply font-sans;
+    /* Anchors must clear the sticky navbar. */
+    scroll-padding-top: 5rem;
   }
   body {
     @apply bg-background text-foreground antialiased;
   }
+  /* Archivo's width axis is the display voice: headings are set wide, like a
+     scoreboard, and text stays at normal width. One family, two jobs. */
+  h1,
+  h2,
+  .font-heading {
+    font-stretch: 112%;
+  }
   ::selection {
-    background: var(--primary-soft);
+    background: color-mix(in srgb, var(--primary) 28%, transparent);
   }
-}
-
-/*
- * Timeline cascade.
- *
- * Selecting a card lights the spine from the year head all the way down to it,
- * not just its own branch. `:has(~ .tl-entry:…)` matches every entry that has
- * the selected one as a later sibling — CSS has no previous-sibling
- * combinator, so this is what makes "everything above" selectable.
- *
- * "Selected" is hover on a pointer device and `.tl-active` on a touch one,
- * where hover does not exist and the class is driven by scroll position.
- * Every rule matches both, so the two inputs stay in sync by construction.
- */
-@layer components {
-  /* Set here rather than via a `bg-*` utility: utilities outrank the
-     components layer, so a Tailwind class would win over the hover rule. */
-  .tl-spine,
-  .tl-head {
-    background: var(--border);
-    transition: background-color 0.2s ease;
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
   }
-
-  /* Entries above the selected one carry the path through their full height;
-     the selected entry only lights down as far as its own branch. */
-  .tl-entry:has(~ .tl-entry.tl-active) .tl-spine,
-  .tl-entry.tl-active .tl-spine-top,
-  .tl-group:has(.tl-entry.tl-active) .tl-head {
-    background: var(--primary);
-  }
-
-  /*
-   * Hover is guarded so the two inputs can never both be live. A tap on a
-   * touchscreen leaves a sticky :hover behind; without this guard that card
-   * stays lit while scrolling marks a different one active, and two runs
-   * glow at once.
-   */
-  @media (hover: hover) {
-    .tl-entry:has(~ .tl-entry:hover) .tl-spine,
-    .tl-entry:hover .tl-spine-top,
-    .tl-group:has(.tl-entry:hover) .tl-head {
-      background: var(--primary);
-    }
-  }
-
-  /*
-   * A crisp dot riding the route, not a glow — a large blur reads as a smear,
-   * especially on light backgrounds, so the ring gives it presence instead.
-   *
-   * Position comes from `offset-path` (measured in JS) driving
-   * `offset-distance`, which the compositor can run without laying out a
-   * frame. Animating `top` here would force layout on every frame.
-   */
-  .tl-dot {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 7px;
-    height: 7px;
-    border-radius: 9999px;
-    background: var(--primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
-    offset-anchor: center;
-    offset-rotate: 0deg;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .tl-group:has(.tl-entry.tl-active) .tl-dot {
-    animation: dot-run var(--tl-cycle) linear infinite;
-    animation-delay: var(--tl-d);
-  }
-
-  @media (hover: hover) {
-    .tl-group:has(.tl-entry:hover) .tl-dot {
-      animation: dot-run var(--tl-cycle) linear infinite;
-      animation-delay: var(--tl-d);
-    }
+  /* One focus ring for everything that does not set its own. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
@@ -481,132 +231,11 @@
   }
 }
 
-/* Frosted panel — the prototype's signature surface for hero cards and CTAs. */
-@utility glass-panel {
-  background: var(--glass);
-  border: 1px solid var(--border);
-  border-top-color: var(--glass-hi);
-  box-shadow: var(--shadow-panel-color);
-  /* Standard property only. Writing the -webkit- alias beside it made Lightning
-     CSS collapse the pair down to the prefixed declaration alone, and Chromium
-     dropped -webkit-backdrop-filter years ago — CSS.supports() returns false for
-     it — so the blur silently did nothing. Tailwind's build prefixes from the
-     browserslist targets; hand-written prefixes are what broke it. */
-  backdrop-filter: blur(18px) saturate(1.3);
-}
-
-/* Keeps the drifting particles off the hero's copy. Two layers intersected: the
-   first fades them out towards the edges of the block so there is no hard
-   boundary, the second knocks a hole in the middle where the heading and the
-   paragraph sit.
-
-   The hole is the contrast fix, not a style choice: with only the first layer
-   the particles drift straight across the paragraph and it measured 4.07:1 in
-   dark and 4.46:1 in light, against a 4.5:1 floor. */
-@utility hero-field-mask {
-  /* Edges softened, and the particles thinned — not cleared — where the copy
-     sits. Aurora's wash is left fully open, because a slow gradient behind text
-     costs little contrast; these are small bright dots, and a dot landing
-     against mid-grey text is what actually breaks it.
-
-     The centre stop is a partial alpha rather than `transparent`, so this reads
-     as fewer particles rather than as a hole with an edge. An earlier version
-     cleared the middle outright and looked like the animation had stopped. */
-  mask-image:
-    radial-gradient(130% 115% at 50% 20%, #000 45%, transparent 92%),
-    radial-gradient(60% 64% at 50% 46%, rgb(0 0 0 / 0.1) 32%, #000 90%);
-  mask-composite: intersect;
-}
-
-/* Aurora's own mask: a fade down the page.
-
-   Keeping the hero's text legible is a contrast requirement rather than a
-   preference — against the unmasked wash the heading measured 4.22:1 in the
-   light theme and the muted paragraph 1.06:1, against a 4.5:1 floor. That is
-   what .hero-copy-scrim below is for. Clearing a hole in the background was the
-   first attempt and the wrong one: it protected the text by stopping the
-   animation across the middle of the hero. */
-@utility hero-aurora-mask {
-  /* A fade down the page, and nothing else. The ellipse this used to intersect
-     cleared the middle of the hero, which is where the wash is supposed to be
-     moving — it read as the animation being blocked rather than as a mask. */
-  mask-image: linear-gradient(to bottom, #000 0%, #000 30%, transparent 92%);
-}
-
-/* Legibility for text sitting directly on a moving backdrop.
-
-   A halo on the glyphs rather than a panel behind the block. Two earlier
-   attempts both showed as a shape: a hole cut in the backdrop's mask stopped
-   the animation across the middle of the hero, and a radial pool of page colour
-   read as a cloud with an edge. A text-shadow has no edge of its own — it
-   follows the letters, so the backdrop keeps flowing right up to them.
-
-   Three stacked shadows: a tight one to lift the glyph off whatever is directly
-   behind it, and two wider ones to fade the surrounding pixels toward the page
-   colour. */
-@utility text-halo {
-  text-shadow:
-    /* The near pair is listed twice on purpose: stacking the same shadow
-       compounds its alpha, which is what makes the few pixels immediately
-       beside a glyph opaque. One pass at 6px left a bright particle touching
-       the paragraph at 1.48:1 — small muted text has almost no headroom, being
-       4.99:1 on plain white before anything is drawn behind it. */
-    0 0 4px var(--background),
-    0 0 4px var(--background),
-    0 0 4px var(--background),
-    0 0 10px var(--background),
-    0 0 10px var(--background),
-    0 0 20px var(--background),
-    0 0 34px var(--background);
-}
-
-/* Frosted control — the button counterpart to .glass-panel.
-
-   The club-gradient edge is drawn by a masked ::before rather than by a
-   `border-box` background layer, for two reasons. A background-image cannot be
-   transitioned, so the hover state would snap; and the ring has to sit inside a
-   `rounded-full` pill, which `border-radius: inherit` on a pseudo-element gives
-   for free at any size. Callers keep passing a single element, so `asChild`
-   links and every existing call site work unchanged.
-
-   Only the fill is per-variant, set through --glass-fill. */
-@utility glass-control {
-  --glass-fill: var(--glass-quiet);
-
-  position: relative;
-  background-color: var(--glass-fill);
-  /* Heavier blur and a real saturation lift, which is what separates frosted
-     glass from a translucent rectangle: colours behind it bloom through rather
-     than merely showing through dimmed. */
-  backdrop-filter: blur(20px) saturate(1.9);
-  box-shadow: var(--glass-sheen), var(--glass-lift);
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    border-radius: inherit;
-    /* The padding is the ring's thickness: the mask keeps the padding box out,
-       leaving exactly this much of the gradient visible around the edge. */
-    padding: 1px;
-    background: var(--club-gradient);
-    opacity: 0.5;
-    transition: opacity 150ms ease;
-    pointer-events: none;
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-  }
-
-  &:hover::before {
-    opacity: 1;
-  }
+/* A row or section far down a long page: the browser skips laying it out and
+   painting it until it is near the screen. */
+@utility skip-offscreen {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -615,176 +244,196 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }
 
-/* Page gutter — the single definition of how far content sits from the viewport
-   edge. Previously this was `mx-auto max-w-[1240px] px-6` copied into the navbar,
-   the footer twice, the Section primitive and the home page, so the five could
-   drift apart independently.
-
-   The cap grows on wide displays rather than staying fixed. At 1240px the old
-   value left 660px of empty space on either side of a 2560px screen — the content
-   occupied under half the display and read as a narrow column floating in the
-   middle. Below 1536px nothing changes, because the original width was already
-   correct at laptop sizes. */
+/* Page gutter: the single definition of how far content sits from the edge.
+   The cap grows on wide displays, in steps. */
 .container-page {
   margin-inline: auto;
   width: 100%;
-  max-width: 77.5rem; /* 1240px */
-  padding-inline: 1.5rem;
+  max-width: 77.5rem;
+  padding-inline: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .container-page {
+    padding-inline: 1.5rem;
+  }
 }
 
 @media (min-width: 1536px) {
   .container-page {
-    max-width: 97.5rem; /* 1560px */
+    max-width: 90rem;
     padding-inline: 2.5rem;
   }
 }
 
 @media (min-width: 1920px) {
   .container-page {
-    max-width: 107.5rem; /* 1720px */
-    padding-inline: 3rem;
+    max-width: 100rem;
   }
 }
 
-/* Only the widest displays get the largest cap. Jumping straight to this at
-   1920px left the content almost edge-to-edge and read as stretched, so the
-   growth is spread over three steps instead of one. */
-@media (min-width: 2400px) {
-  .container-page {
-    max-width: 120rem; /* 1920px */
-    padding-inline: 4rem;
+/* The hero's rating lines draw themselves once, left to right. */
+@keyframes rating-draw {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
 
-/* Restores a visible colour where background-clip: text is unsupported. The
-   @supports block only applies the transparent fill when clipping works, so a
-   failure leaves readable text instead of nothing. */
-[data-gradient-text] {
-  color: var(--gradient-text-fallback, var(--foreground));
+.rating-draw {
+  animation: rating-draw 1.1s cubic-bezier(0.3, 0, 0.2, 1) both;
 }
 
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  [data-gradient-text] {
-    color: transparent;
-  }
-}
-
-/* The opening identity is a custom element defined by /club-intro.js. An
-   unupgraded custom element is still a box, so hide it until it defines
-   itself -- otherwise an empty one flashes before the script lands. */
+/* The club mark, played from the navbar logo. Always dark, because the artwork
+   is light. Custom properties are what cross the element's shadow boundary. */
 programming-club-intro:not(:defined) {
   display: none;
 }
 
-/* The intro ships navy (#080f1c). This site is neutral near-black, so the
-   overlay is repainted in the dark theme's own --background and the centre
-   glow in --primary at low alpha -- the same indigo the accent uses. The
-   hand-off at the end is then a fade rather than a colour change.
-
-   Custom properties are the one thing that crosses a shadow boundary, so this
-   retunes the component without forking it: club-intro.js keeps its own values
-   as the fallbacks.
-
-   Always the dark value, in both themes. The wordmark is light-on-dark vector
-   artwork, so a light background would leave it invisible -- and the intro
-   plays before the page is read, which makes it its own surface rather than
-   part of the page it covers. */
 programming-club-intro {
-  --intro-bg: #08090a;
-  --intro-glow: rgb(94 106 210 / 0.10);
-
-  /* Larger than the component ships. Its own --intro-x, the offset that keeps
-     the mark centred until it docks, is derived from these two, so they retune
-     together instead of drifting apart. Below its 560px container query the
-     component sets its own stacked sizes, which these do not disturb. */
-  /* Capped rather than fixed. The component's own stacked layout only starts
-     below 560px, so a fixed 760px lock overflowed the viewport between there
-     and about 768px -- the logo was clipped off the left edge. */
-  --intro-lock: min(760px, calc(100vw - 64px));
-  --intro-mark: min(250px, 30vw);
-  --intro-height: 480px;
-
-  /* The @ DAU pill, to match the navbar's treatment of the suffix: mono, in a
-     hairline box, beside the name rather than drawn into the wordmark. The
-     border is a fixed dark value rather than --border, because the intro is
-     always dark and --border follows the theme. */
-  --intro-suffix-font: var(--font-mono, ui-monospace, monospace);
-  --intro-suffix-border: rgb(255 255 255 / 0.17);
+  --intro-bg: #03060d;
+  --intro-suffix-font: inherit;
+  --intro-glow: transparent;
 }
 
-/* The on-demand play, from the navbar logo.
-   
-   The opening identity is the first thing on screen and owns the window, so it
-   is opaque. This one interrupts a page someone is already reading, so it sits
-   over it rather than replacing it: a translucent surface with the page blurred
-   behind, which also makes it obvious the site is still there.
-
-   Only the standard `backdrop-filter` is written. Lightning CSS collapses a
-   hand-written standard/-webkit- pair down to the prefixed one alone, and
-   Chromium does not match that -- which is what made every backdrop-filter on
-   this site silently dead once before.
-
-   The mark is larger again here: with the wordmark hidden there is nothing
-   beside it competing for the frame. */
 programming-club-intro[mark-only] {
-  --intro-bg: rgb(8 9 10 / 0.82);
-  --intro-glow: rgb(94 106 210 / 0.07);
   --intro-mark: min(300px, 38vw);
-  backdrop-filter: blur(7px) saturate(1.1);
 }
 
-/* Smart Practice spotlight (home page): a light running round a panel's border.
-   The panel sits on a turning conic gradient laid over the usual hairline colour,
-   so between passes of the light it reads as an ordinary border. The reduced-motion
-   rule above stops the turn at its first frame. */
-@property --spotlight-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
+/* ── Signature motion ────────────────────────────────────────────────────────
+   Only transform, opacity and clip-path move, so none of this makes the browser
+   lay the page out again. Everything here is off with reduced motion. */
+
+/* A light that follows the pointer (components/effects/spotlight.tsx). */
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(24rem circle at var(--x, 80%) var(--y, 0%), rgb(255 255 255 / 0.16), transparent 70%);
+  opacity: 0.6;
+  transition: opacity 0.3s;
+}
+.spotlight:hover::before {
+  opacity: 1;
 }
 
-.spotlight-border {
-  background:
-    conic-gradient(
-      from var(--spotlight-angle),
-      transparent 0deg 210deg,
-      color-mix(in srgb, var(--primary) 85%, transparent) 285deg,
-      #f59e0b 325deg,
-      transparent 360deg
-    ),
-    var(--hairline-strong);
-  animation: spotlight-spin 6s linear infinite;
-}
-
-@keyframes spotlight-spin {
-  to {
-    --spotlight-angle: 360deg;
-  }
-}
-
-/* A highlight sweeping across a pill: the Smart Practice "New" tag. */
-.shine {
-  background-image: linear-gradient(
-    110deg,
-    transparent 30%,
-    color-mix(in srgb, var(--primary) 28%, transparent) 50%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
+/* A leaderboard row wearing its member's banner: the colour over the right of the
+   row and, where there is room between the name and the numbers, the artwork. */
+.banner-row {
+  --tint: linear-gradient(90deg, transparent 25%, color-mix(in srgb, var(--accent) 24%, transparent));
+  background-image: var(--tint);
   background-repeat: no-repeat;
-  animation: shine-sweep 3.2s ease-in-out infinite;
+}
+@media (min-width: 1024px) {
+  .banner-row {
+    background-image: var(--tint), var(--art);
+    background-position:
+      right center,
+      right 24rem center;
+    background-size:
+      100% 100%,
+      auto 100%;
+  }
 }
 
-@keyframes shine-sweep {
-  from {
-    background-position: 150% 0;
+@media (prefers-reduced-motion: no-preference) {
+  /* The leaderboard's top three step up, third place first. */
+  @keyframes podium-rise {
+    from {
+      transform: translateY(3.5rem);
+      opacity: 0;
+    }
   }
-  to {
-    background-position: -150% 0;
+  .podium-rise {
+    animation: podium-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) var(--delay) backwards;
+  }
+  @keyframes podium-shine {
+    0%,
+    72% {
+      transform: translateX(-130%) skewX(-18deg);
+    }
+    100% {
+      transform: translateX(330%) skewX(-18deg);
+    }
+  }
+  .podium-shine::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgb(255 243 207 / 0.22), transparent);
+    animation: podium-shine 6s ease-in-out 1.2s infinite backwards;
+  }
+  @keyframes podium-crown {
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+  .podium-crown {
+    animation: podium-crown 2.8s ease-in-out infinite;
+  }
+
+  /* Drawn by scrolling, in CSS alone. Without support these are simply finished. */
+  @supports (animation-timeline: view()) {
+    @keyframes ladder-step {
+      from {
+        transform: scaleY(0);
+      }
+    }
+    .ladder-step {
+      transform-origin: bottom;
+      animation: ladder-step linear both;
+      animation-timeline: view();
+      animation-range: entry calc(20% + var(--i) * 12%) entry calc(90% + var(--i) * 14%);
+    }
+    @keyframes bingo-claim {
+      from {
+        transform: scale(0.2);
+        opacity: 0;
+      }
+    }
+    .bingo-claim {
+      animation: bingo-claim ease-out both;
+      animation-timeline: view();
+      animation-range: cover calc(6% + var(--i) * 1.6%) cover calc(14% + var(--i) * 1.6%);
+    }
+    @keyframes rail-draw {
+      from {
+        transform: scaleY(0);
+      }
+    }
+    .rail-draw {
+      transform-origin: top;
+      animation: rail-draw linear both;
+      animation-timeline: view();
+      animation-range: cover 25% cover 70%;
+    }
+  }
+
+  /* Switching theme: the new one opens as a circle from the button. */
+  @keyframes theme-open {
+    from {
+      clip-path: circle(0% at var(--theme-x) var(--theme-y));
+    }
+    to {
+      clip-path: circle(150% at var(--theme-x) var(--theme-y));
+    }
+  }
+  html[data-theme-change]::view-transition-old(root) {
+    animation: none;
+  }
+  html[data-theme-change]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: theme-open 0.55s cubic-bezier(0.4, 0, 0.2, 1);
   }
 }

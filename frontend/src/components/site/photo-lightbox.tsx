@@ -15,7 +15,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface LightboxPhoto {
   id: string | number;
@@ -82,11 +85,11 @@ export function PhotoLightbox({
         if (event.target === dialogRef.current) onClose();
       }}
       aria-label={photo?.caption ?? photo?.title ?? "Photo"}
-      className="m-auto max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/85 backdrop:backdrop-blur-sm"
+      className="m-auto max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/85"
     >
       {photo && (
-        <figure className="flex w-[min(92vw,960px)] flex-col overflow-hidden rounded-panel border border-border bg-surface shadow-2xl">
-          <div className="relative h-[min(68vh,640px)] w-full bg-black">
+        <figure className="flex w-[min(94vw,1100px)] flex-col overflow-hidden rounded-panel border border-border bg-surface">
+          <div className="relative h-[min(72vh,760px)] w-full bg-black">
             <Image
               key={photo.id}
               src={photo.imageUrl}
@@ -101,7 +104,7 @@ export function PhotoLightbox({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="absolute top-3 right-3 rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80"
+              className="absolute top-3 right-3 rounded-full bg-black/60 p-2.5 text-white transition-colors hover:bg-black/80"
             >
               <X className="size-4" />
             </button>
@@ -112,7 +115,7 @@ export function PhotoLightbox({
                   type="button"
                   onClick={() => step(-1)}
                   aria-label="Previous photo"
-                  className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80"
+                  className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-black/60 p-2.5 text-white transition-colors hover:bg-black/80"
                 >
                   <ChevronLeft className="size-5" />
                 </button>
@@ -120,7 +123,7 @@ export function PhotoLightbox({
                   type="button"
                   onClick={() => step(1)}
                   aria-label="Next photo"
-                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white transition-colors hover:bg-black/80"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-black/60 p-2.5 text-white transition-colors hover:bg-black/80"
                 >
                   <ChevronRight className="size-5" />
                 </button>
@@ -132,15 +135,15 @@ export function PhotoLightbox({
             <div className="min-w-0 space-y-1">
               {photo.caption && <p className="text-sm text-foreground text-pretty">{photo.caption}</p>}
               {(photo.title || photo.meta) && (
-                <p className="text-xs text-fg-muted">
+                <p className="text-meta text-fg-muted">
                   {photo.title && <span className="font-semibold text-foreground">{photo.title}</span>}
-                  {photo.title && photo.meta && " · "}
+                  {photo.title && photo.meta && ", "}
                   {photo.meta}
                 </p>
               )}
               {photos.length > 1 && (
-                <p className="font-mono text-micro text-fg-subtle">
-                  {index! + 1} / {photos.length}
+                <p className="text-xs text-fg-muted tabular-nums">
+                  {index! + 1} of {photos.length}
                 </p>
               )}
             </div>
@@ -148,10 +151,9 @@ export function PhotoLightbox({
             {photo.href && (
               <Link
                 href={photo.href}
-                className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 sm:self-auto"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start sm:self-auto")}
               >
                 {photo.hrefLabel ?? "View"}
-                <ArrowRight className="size-3.5" />
               </Link>
             )}
           </figcaption>

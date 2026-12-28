@@ -2,45 +2,38 @@
 
 import { useEffect, useRef } from "react";
 
+const SCRIPT_SRC = "/club-intro.js";
+
 /**
- * The logo animation, played on demand — the same draw-and-fill the opening
- * identity uses, without the wordmark.
+ * The club mark drawing itself, played from the navbar logo.
  *
- * `mark-only` is what drops the text: the mark then keeps the centred position
- * it already starts from instead of docking aside to leave room for words that
- * are not there, and the run finishes once the fill lands rather than holding a
- * static logo for the wordmark's half of the timeline.
- *
- * Mounted only while playing. The component replays on every mount unless it is
- * given `once`, so mounting is the trigger — there is no imperative start to
- * coordinate with React, and every play begins from a clean element.
+ * Mounted only while playing. The element's script is fetched on the first play
+ * rather than on every page, since most visits never use it.
  */
 export function ClubMarkReveal({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    if (!document.querySelector(`script[src="${SCRIPT_SRC}"]`)) {
+      const script = document.createElement("script");
+      script.src = SCRIPT_SRC;
+      document.head.append(script);
+    }
 
-    // Fires for every ending the component has — completion, Escape, and the
-    // immediate bail under reduced motion — so this unmounts on all of them
-    // rather than only the happy path.
-    const done = () => onClose();
-    el.addEventListener("intro-complete", done);
+    // Fires for every ending the component has: finished, Escape, reduced motion.
+    const element = ref.current;
+    element?.addEventListener("intro-complete", onClose);
 
-    // The element is defined by a beforeInteractive script, but a failure to
-    // load it would leave an inert tag on screen with nothing to end it.
+    // If the script never arrives there is nothing to end it, so end it here.
     const bail = window.setTimeout(() => {
       if (!customElements.get("programming-club-intro")) onClose();
-    }, 1000);
+    }, 4000);
 
     return () => {
-      el.removeEventListener("intro-complete", done);
+      element?.removeEventListener("intro-complete", onClose);
       window.clearTimeout(bail);
     };
   }, [onClose]);
 
   return <programming-club-intro ref={ref} overlay="" mark-only="" for="main" />;
 }
-
-export default ClubMarkReveal;

@@ -22,16 +22,16 @@ export const alt = `${site.fullName} — ${site.tagline}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// Pulled from globals.css so the card cannot drift from the site's dark theme.
-const BG = "#08090a";
-const FG = "#f7f8f8";
-const MUTED = "#8a8f98";
-const GRADIENT = "linear-gradient(100deg, #00868b, #2a5fe0, #9333c4)";
+// The mark's own navy, and the gold from globals.css.
+const BG = "#002060";
+const FG = "#ffffff";
+const MUTED = "#c9d7fa";
+const GOLD = "#ffc637";
 
 export default async function Image() {
   // The full badge, not the monogram: at 260px the "PROGRAMMING CLUB" and
   // university text around the rim is perfectly legible, and the white disc
-  // reads strongly against the near-black background.
+  // reads strongly against the navy.
   const logo = await readFile(join(process.cwd(), "public/logo.png"));
   const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
 
@@ -46,7 +46,7 @@ export default async function Image() {
           backgroundColor: BG,
         }}
       >
-        <div style={{ display: "flex", height: 10, width: "100%", background: GRADIENT }} />
+        <div style={{ display: "flex", height: 10, width: "100%", background: GOLD }} />
         <div
           style={{
             display: "flex",
@@ -76,7 +76,7 @@ export default async function Image() {
                 width: 132,
                 height: 6,
                 marginTop: 30,
-                background: GRADIENT,
+                background: GOLD,
               }}
             />
             <div

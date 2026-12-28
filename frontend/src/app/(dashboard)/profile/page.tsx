@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+
+import { Section } from "@/components/site/primitives";
 import { useAuthStore } from "@/store/auth";
 
 export default function ProfileRedirectPage() {
@@ -11,15 +13,15 @@ export default function ProfileRedirectPage() {
   useEffect(() => {
     // Only redirect once we have a definitive auth state
     if (!isAuthenticated) {
-      router.replace("/login");
+      router.replace("/login?next=/profile");
     } else if (user?.id) {
       router.replace(`/profile/${user.id}`);
     }
   }, [isAuthenticated, user, router]);
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[400px] text-fg-muted font-mono text-sm tracking-wider uppercase">
-      Redirecting to profile...
-    </div>
+    <Section className="pt-24 text-center text-fg-muted">
+      <p role="status">Opening your profile</p>
+    </Section>
   );
 }

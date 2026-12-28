@@ -31,12 +31,19 @@ import { eventsService } from "@/lib/services/events";
 import { galleryService } from "@/lib/services/gallery";
 import { hallOfFameService } from "@/lib/services/hall-of-fame";
 import { awardsService } from "@/lib/services/awards";
+import { blogService } from "@/lib/services/blog";
+import { calendarService } from "@/lib/services/calendar";
+import { contestService } from "@/lib/services/contests";
+import { seasonService } from "@/lib/services/seasons";
 
 /**
  * How stale a public page may be. An admin's change shows up within this long,
  * and a page is never more than this out of date while the backend is reachable.
  */
 const FRESH_FOR_SECONDS = 60;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CALENDAR_DAYS = 30;
 
 const options = { revalidate: FRESH_FOR_SECONDS };
 
@@ -124,5 +131,60 @@ export const getPublicLatestAwards = unstable_cache(
 export const getPublicHallOfFameEntry = unstable_cache(
   (id: number) => orNullIfMissing(() => hallOfFameService.get(id, { serverRender: true })),
   ["public", "hall-of-fame", "detail"],
+  options
+);
+
+/** Club events and rounds on the big judges for the next `CALENDAR_DAYS` days, soonest first. */
+export const getPublicCalendar = unstable_cache(
+  () => {
+    const now = Date.now();
+    // From a day back, so a round that is running now is still listed.
+    return calendarService.getRange(
+      new Date(now - DAY_MS).toISOString(),
+      new Date(now + CALENDAR_DAYS * DAY_MS).toISOString()
+    );
+  },
+  ["public", "calendar"],
+  options
+);
+
+/** The newest published posts. */
+export const getPublicLatestPosts = unstable_cache(
+  () => blogService.getPublishedBlogs(0, 3),
+  ["public", "blog", "latest"],
+  options
+);
+
+export const getPublicClubContests = unstable_cache(() => contestService.list(), ["public", "contests", "list"], options);
+
+/** Null when there is no such contest. */
+export const getPublicClubContest = unstable_cache(
+  (id: number) => orNullIfMissing(() => contestService.get(id)),
+  ["public", "contests", "detail"],
+  options
+);
+
+export const getPublicUpsolve = unstable_cache(
+  (id: number) => orNullIfMissing(() => contestService.getUpsolve(id)),
+  ["public", "contests", "upsolve"],
+  options
+);
+
+export const getPublicSeasons = unstable_cache(() => seasonService.list(), ["public", "seasons", "list"], options);
+
+/** Null when there is no such season. */
+export const getPublicChampionship = unstable_cache(
+  (id: number) => orNullIfMissing(() => seasonService.getChampionship(id)),
+  ["public", "seasons", "championship"],
+  options
+);
+
+/** Every published post, newest first, up to the backend's page limit. */
+export const getPublicPosts = unstable_cache(() => blogService.getPublishedBlogs(0, 50), ["public", "blog", "all"], options);
+
+/** Null when there is no such published post. */
+export const getPublicPost = unstable_cache(
+  (slug: string) => orNullIfMissing(() => blogService.getBlogBySlug(slug)),
+  ["public", "blog", "detail"],
   options
 );

@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import apiClient, { SLOW_REQUEST_TIMEOUT_MS } from "@/lib/axios";
 import { useAuthStore } from "@/store/auth";
 
 /**
- * Ends every session the member has. The navbar's Logout only forgets this
+ * Ends every session the member has. The menu's Sign out only forgets this
  * browser's token; this makes the backend refuse all of them, which is what helps
  * after a lost device or a shared computer.
  */
@@ -26,28 +27,25 @@ export function SignOutEverywhere() {
       logout();
       router.push("/login");
     } catch {
-      setError("Could not sign out your devices. Please try again.");
+      setError("Could not sign out your devices. Try again.");
       setBusy(false);
     }
   };
 
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-      <p className="text-[11px] text-fg-muted">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-fg-muted">
         Lost a device, or signed in on a shared computer? End all of your sessions.
       </p>
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="rounded-control border border-border px-4 py-1.5 text-xs text-fg-muted hover:text-foreground"
-      >
+      <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
         Sign out on all devices
-      </button>
+      </Button>
       <ConfirmDialog
         open={confirming}
         title="Sign out on all devices?"
         description="Every browser you are signed in on is signed out, including this one. You can sign in again with Google at any time."
         confirmLabel="Sign out everywhere"
+        danger={false}
         busy={busy}
         error={error}
         onConfirm={signOut}

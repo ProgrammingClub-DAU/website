@@ -27,7 +27,7 @@ import {
   X,
 } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { openUploadWidget } from "@/lib/cloudinary";
 import { hallOfFameService, type HallOfFameEntryRequest } from "@/lib/services/hall-of-fame";
 import type { HallOfFameEntry } from "@/types/api";
@@ -308,8 +308,8 @@ export function HallOfFameManager() {
           role="status"
           className={`flex items-start justify-between gap-3 rounded-panel border p-3 text-xs ${
             status.type === "success"
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-              : "border-red-500/30 bg-red-500/10 text-red-400"
+              ? "border-ok/30 bg-ok/10 text-ok"
+              : "border-bad/30 bg-bad/10 text-bad"
           }`}
         >
           <span>{status.text}</span>
@@ -387,7 +387,7 @@ export function HallOfFameManager() {
                     setRemoving(entry);
                   }}
                   title="Delete"
-                  className="rounded-control p-2 text-fg-muted hover:text-red-400"
+                  className="rounded-control p-2 text-fg-muted hover:text-bad"
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -424,10 +424,10 @@ export function HallOfFameManager() {
           screens -- the form is taller than a phone, and a centred, fixed panel
           cuts off its own Save button. */}
       {editing !== null && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/80 p-4 backdrop-blur-sm sm:items-center">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background p-4 sm:items-center">
           <form
             onSubmit={save}
-            className="my-auto w-full max-w-2xl space-y-5 rounded-panel border border-border bg-surface p-5 shadow-2xl sm:p-6"
+            className="my-auto w-full max-w-2xl space-y-5 rounded-panel border border-border bg-surface p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-base font-bold text-foreground">
@@ -441,7 +441,7 @@ export function HallOfFameManager() {
             <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
               <div>
                 <label htmlFor="hof-heading" className="mb-1 block text-xs font-medium text-fg-muted">
-                  Heading <span className="text-red-400">*</span>
+                  Heading <span className="text-bad">*</span>
                 </label>
                 <input
                   id="hof-heading"
@@ -455,7 +455,7 @@ export function HallOfFameManager() {
               </div>
               <div>
                 <label htmlFor="hof-date" className="mb-1 block text-xs font-medium text-fg-muted">
-                  Date <span className="text-red-400">*</span>
+                  Date <span className="text-bad">*</span>
                 </label>
                 <input
                   id="hof-date"
@@ -535,7 +535,7 @@ export function HallOfFameManager() {
                     value={link.url}
                     onChange={(e) => updateLink(link.key, { url: e.target.value })}
                     aria-invalid={link.url !== "" && !WEB_URL.test(link.url.trim())}
-                    className={`${inputClass} flex-1 aria-[invalid=true]:border-red-400`}
+                    className={`${inputClass} flex-1 aria-[invalid=true]:border-bad`}
                   />
                   <div className="flex items-center">
                     <button
@@ -560,7 +560,7 @@ export function HallOfFameManager() {
                       type="button"
                       onClick={() => removeLink(link.key)}
                       aria-label="Remove link"
-                      className="p-1.5 text-fg-muted hover:text-red-400"
+                      className="p-1.5 text-fg-muted hover:text-bad"
                     >
                       <X className="size-4" />
                     </button>
@@ -593,7 +593,7 @@ export function HallOfFameManager() {
                 >
                   <ImagePlus className="size-5 text-fg-subtle" />
                   <span className="text-xs text-fg-muted">Select one or more photos</span>
-                  <span className="text-nano text-fg-subtle">JPG, PNG or WebP, up to 5 MB each</span>
+                  <span className="text-xs text-fg-subtle">JPG, PNG or WebP, up to 5 MB each</span>
                 </button>
               ) : (
                 <ul className="grid gap-2 sm:grid-cols-2">
@@ -602,7 +602,7 @@ export function HallOfFameManager() {
                       <div className="relative size-16 shrink-0 overflow-hidden rounded-xs bg-surface-3">
                         <Image src={photo.imageUrl} alt="" fill sizes="64px" className="object-cover" />
                         {i === 0 && (
-                          <span className="absolute inset-x-0 bottom-0 bg-black/70 text-center font-mono text-nano text-white">
+                          <span className="absolute inset-x-0 bottom-0 bg-black/70 text-center tabular-nums text-xs text-foreground">
                             COVER
                           </span>
                         )}
@@ -639,7 +639,7 @@ export function HallOfFameManager() {
                             type="button"
                             onClick={() => removePhoto(photo.key)}
                             aria-label="Remove photo"
-                            className="ml-auto p-1 text-fg-muted hover:text-red-400"
+                            className="ml-auto p-1 text-fg-muted hover:text-bad"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -650,7 +650,7 @@ export function HallOfFameManager() {
                 </ul>
               )}
               {draft.photos.length > 0 && (
-                <p className="text-nano text-fg-subtle">
+                <p className="text-xs text-fg-subtle">
                   The first photo is the cover on the timeline. Removing a photo here takes it out of
                   the gallery too; the file itself stays on Cloudinary.
                 </p>
@@ -658,7 +658,7 @@ export function HallOfFameManager() {
             </fieldset>
 
             {formError && (
-              <p role="alert" className="rounded-control border border-red-500/30 bg-red-500/10 p-2.5 text-xs text-red-400">
+              <p role="alert" className="rounded-control border border-bad/30 bg-bad/10 p-2.5 text-xs text-bad">
                 {formError}
               </p>
             )}

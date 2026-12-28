@@ -33,6 +33,10 @@ declare module "react" {
         preview?: string;
         /** Play the logo alone, without the wordmark, and finish sooner. */
         "mark-only"?: string;
+        /** Play faster: "1.6" is 1.6 times the normal pace. */
+        speed?: string;
+        /** Play by itself only on this path. */
+        only?: string;
       };
     }
   }

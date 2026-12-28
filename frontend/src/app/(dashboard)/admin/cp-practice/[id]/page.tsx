@@ -73,7 +73,7 @@ export default function CpPracticeStudentPage() {
   if (!isAdmin) {
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-center">
-        <ShieldAlert className="size-10 text-red-500" aria-hidden />
+        <ShieldAlert className="size-10 text-bad" aria-hidden />
         <h2 className="text-lg font-bold">Admins only</h2>
         <p className="max-w-sm text-xs text-fg-muted">This page is only for club administrators.</p>
         <Link href={isAuthenticated ? "/" : "/login"} className="mt-2 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">
@@ -91,7 +91,7 @@ export default function CpPracticeStudentPage() {
       </Link>
 
       {error ? (
-        <div role="alert" className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-sm text-rose-700 dark:text-rose-200">
+        <div role="alert" className="rounded-panel border border-bad/30 bg-bad/10 p-6 text-sm text-bad">
           {error}
         </div>
       ) : !detail ? (
@@ -177,7 +177,7 @@ function StudentView({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-border bg-card/80 p-6">
+      <section className="relative overflow-hidden rounded-panel border border-border bg-surface p-6">
         <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-primary/10 blur-3xl" />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
@@ -202,7 +202,7 @@ function StudentView({
                   Site profile
                 </Link>
               </div>
-              <p className="mt-2 text-[11px] text-fg-subtle">
+              <p className="mt-2 text-xs text-fg-subtle">
                 In the group since {serverDate(s.addedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                 {detail.addedBy && ` · added by ${detail.addedBy}`}
                 {s.profileBatchYear && ` · profile batch ${s.profileBatchYear}`}
@@ -212,7 +212,7 @@ function StudentView({
 
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label htmlFor="group-batch" className="block text-[11px] font-semibold text-fg-muted">
+              <label htmlFor="group-batch" className="block text-xs font-semibold text-fg-muted">
                 Group batch
               </label>
               <div className="mt-1 flex items-center gap-2">
@@ -221,7 +221,7 @@ function StudentView({
                   inputMode="numeric"
                   value={batch}
                   onChange={(e) => setBatch(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  className="w-24 rounded-control border border-border bg-card px-3 py-2 font-mono text-sm text-foreground focus:border-primary focus:outline-none"
+                  className="w-24 rounded-control border border-border bg-surface px-3 py-2 tabular-nums text-sm text-foreground focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
@@ -238,14 +238,14 @@ function StudentView({
               type="button"
               onClick={remove}
               disabled={removing}
-              className="inline-flex items-center gap-1.5 rounded-control border border-rose-500/40 px-3 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/10 disabled:opacity-50 dark:text-rose-400"
+              className="inline-flex items-center gap-1.5 rounded-control border border-bad/40 px-3 py-2 text-xs font-semibold text-bad transition-colors hover:bg-bad/10 disabled:opacity-50"
             >
               <Trash2 className="size-3.5" aria-hidden />
               Remove from group
             </button>
           </div>
         </div>
-        {actionError && <p className="relative mt-3 text-xs text-rose-600 dark:text-rose-400">{actionError}</p>}
+        {actionError && <p className="relative mt-3 text-xs text-bad">{actionError}</p>}
       </section>
 
       {/* Numbers */}
@@ -260,7 +260,7 @@ function StudentView({
         />
         <SolvedTile
           label="LeetCode solved"
-          color="text-amber-700 dark:text-amber-400"
+          color="text-warn"
           handle={s.leetcodeHandle}
           week={s.lcSolved7d}
           month={s.lcSolved30d}
@@ -279,9 +279,9 @@ function StudentView({
       </section>
 
       {/* Activity */}
-      <section className="rounded-2xl border border-border bg-card/80 p-5">
+      <section className="rounded-panel border border-border bg-surface p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
             <CalendarDays className="size-4 text-primary" aria-hidden />
             Problems solved, last 30 days
           </h2>
@@ -294,9 +294,9 @@ function StudentView({
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Rating history */}
-        <section className="rounded-2xl border border-border bg-card/80 p-5">
+        <section className="rounded-panel border border-border bg-surface p-5">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
               <TrendingUp className="size-4 text-primary" aria-hidden />
               Rating history
             </h2>
@@ -348,8 +348,8 @@ function StudentView({
       {topics && topics.reason == null && <TopicStrengthChart data={topics} viewer="admin" />}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-border bg-card/80 p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+        <section className="rounded-panel border border-border bg-surface p-5">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
             <Code2 className="size-4 text-primary" aria-hidden />
             Recent Codeforces solves
           </h2>
@@ -358,8 +358,8 @@ function StudentView({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-card/80 p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+        <section className="rounded-panel border border-border bg-surface p-5">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
             <Trophy className="size-4 text-primary" aria-hidden />
             Recent contests
           </h2>
@@ -373,8 +373,8 @@ function StudentView({
                   <li key={`${c.platform}-${c.contestName}-${c.startedAt}`} className="flex items-center justify-between gap-3 py-2.5">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">{c.contestName}</p>
-                      <p className="font-mono text-[11px] text-fg-subtle">
-                        <span className={c.platform === "LEETCODE" ? "text-amber-700 dark:text-amber-400" : "text-primary"}>
+                      <p className="tabular-nums text-xs text-fg-subtle">
+                        <span className={c.platform === "LEETCODE" ? "text-warn" : "text-primary"}>
                           {c.platform === "LEETCODE" ? "LC" : "CF"}
                         </span>
                         {" · "}
@@ -386,8 +386,8 @@ function StudentView({
                     {change != null && (
                       <span
                         className={cn(
-                          "shrink-0 font-mono text-sm font-bold",
-                          change > 0 ? "text-emerald-600 dark:text-emerald-400" : change < 0 ? "text-rose-600 dark:text-rose-400" : "text-fg-muted"
+                          "shrink-0 tabular-nums text-sm font-bold",
+                          change > 0 ? "text-ok" : change < 0 ? "text-bad" : "text-fg-muted"
                         )}
                       >
                         {signed(change)}
@@ -425,21 +425,21 @@ function NotesCard({ detail, onSaved }: { detail: CpGroupMemberDetail; onSaved: 
   };
 
   return (
-    <section className="flex flex-col rounded-2xl border border-border bg-card/80 p-5">
-      <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+    <section className="flex flex-col rounded-panel border border-border bg-surface p-5">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
         <NotebookPen className="size-4 text-primary" aria-hidden />
         Admin notes
       </h2>
-      <p className="mt-1 text-[11px] text-fg-subtle">Private to admins. The student never sees these.</p>
+      <p className="mt-1 text-xs text-fg-subtle">Private to admins. The student never sees these.</p>
       <textarea
         value={notes}
         onChange={(e) => setNotes(e.target.value.slice(0, 5000))}
         rows={7}
         placeholder="e.g. Strong in greedy, weak in DP. Talked on 12 Nov; aiming for Specialist by March."
-        className="mt-3 w-full flex-1 resize-y rounded-xl border border-border bg-card p-3 text-sm text-foreground placeholder:text-fg-subtle focus:border-primary focus:outline-none"
+        className="mt-3 w-full flex-1 resize-y rounded-panel border border-border bg-surface p-3 text-sm text-foreground placeholder:text-fg-subtle focus:border-primary focus:outline-none"
       />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-fg-subtle">
+        <p className="text-xs text-fg-subtle">
           {message ??
             (detail.notesUpdatedAt
               ? `Last edited ${timeAgo(serverDate(detail.notesUpdatedAt))}${detail.notesUpdatedBy ? ` by ${detail.notesUpdatedBy}` : ""}`
@@ -476,13 +476,13 @@ function SolvedTile({
 }) {
   const show = (v: number | null) => (handle == null || v == null ? "—" : v);
   return (
-    <div className="rounded-2xl border border-border bg-card/80 p-4">
+    <div className="rounded-panel border border-border bg-surface p-4">
       <p className={cn("text-xs font-semibold", color)}>{label}</p>
-      <p className="mt-1 font-mono text-2xl font-black tabular-nums text-foreground">
+      <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">
         {show(week)}
         <span className="ml-1 text-xs font-medium text-fg-muted">this week</span>
       </p>
-      <p className="mt-1 font-mono text-[11px] text-fg-muted">
+      <p className="mt-1 tabular-nums text-xs text-fg-muted">
         30d <strong className="text-foreground">{show(month)}</strong> · all <strong className="text-foreground">{show(all)}</strong>
       </p>
     </div>
@@ -507,17 +507,17 @@ function Tile({
   return (
     <div
       className={cn(
-        "rounded-2xl border p-4",
-        tone === "warn" ? "border-amber-500/40 bg-amber-500/10" : tone === "good" ? "border-emerald-500/30 bg-emerald-500/5" : "border-border bg-card/80"
+        "rounded-panel border p-4",
+        tone === "warn" ? "border-warn/40 bg-warn/10" : tone === "good" ? "border-ok/30 bg-ok/5" : "border-border bg-surface"
       )}
     >
       <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
         <Icon className="size-3.5" />
         {label}
       </p>
-      <p className={cn("mt-1 font-mono font-black tabular-nums text-foreground", small ? "text-lg" : "text-2xl")}>{value}</p>
+      <p className={cn("mt-1 tabular-nums font-bold text-foreground", small ? "text-lg" : "text-2xl")}>{value}</p>
       {change != null && (
-        <p className={cn("mt-0.5 font-mono text-[11px]", change > 0 ? "text-emerald-600 dark:text-emerald-400" : change < 0 ? "text-rose-600 dark:text-rose-400" : "text-fg-muted")}>
+        <p className={cn("mt-0.5 tabular-nums text-xs", change > 0 ? "text-ok" : change < 0 ? "text-bad" : "text-fg-muted")}>
           {signed(change)} in 30 days
         </p>
       )}
@@ -531,7 +531,7 @@ function ExternalChip({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-foreground"
+      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 tabular-nums text-xs text-fg-muted hover:text-foreground"
     >
       {label}
       <ExternalLink className="size-3" aria-hidden />

@@ -1,45 +1,46 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import type { MouseEvent } from "react";
+import { flushSync } from "react-dom";
 
-import { AnimatedThemeToggler } from "@/components/site/animated-theme-toggler";
+import { Button } from "@/components/ui/button";
 
 /**
- * The theme switch, using Magic UI's animated toggler.
- *
- * Driven in its controlled mode — `theme` in, `onThemeChange` out — so
- * next-themes stays the single owner of the value and of persistence. Left
- * uncontrolled it writes its own `localStorage` key and toggles the class
- * itself, which would fight the provider and leave the two disagreeing after a
- * reload.
- *
- * The transition uses the View Transitions API where the browser has it, and
- * falls back to an ordinary class swap where it does not.
+ * Both icons are always rendered and CSS shows the right one, so the server's
+ * HTML is correct in either theme and the button never pops in late.
  */
-export function ThemeToggle() {
+export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // The server cannot know the visitor's theme, so rendering the real control
-  // before mount would guarantee a hydration mismatch on one of the two. This
-  // placeholder matches the control's footprint so the navbar does not shift.
-  if (!mounted) {
-    return <div className="size-8 rounded-full bg-surface-2" aria-hidden />;
-  }
+  /** The new theme opens as a circle from the button, where the browser can do that. */
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+    const next = resolvedTheme === "dark" ? "light" : "dark";
+    if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTheme(next);
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    const root = document.documentElement;
+    root.style.setProperty("--theme-x", `${((box.left + box.width / 2) / window.innerWidth) * 100}%`);
+    root.style.setProperty("--theme-y", `${((box.top + box.height / 2) / window.innerHeight) * 100}%`);
+    root.dataset.themeChange = "";
+    document
+      .startViewTransition(() => flushSync(() => setTheme(next)))
+      .finished.finally(() => delete root.dataset.themeChange);
+  };
 
   return (
-    <AnimatedThemeToggler
-      theme={resolvedTheme === "dark" ? "dark" : "light"}
-      onThemeChange={setTheme}
-      variant="circle"
-      duration={520}
-      aria-label="Toggle color theme"
-      className="glass-control [--glass-fill:var(--glass-quiet)] inline-flex size-8 items-center justify-center rounded-full text-fg-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4"
-    />
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className={className}
+      aria-label="Switch between light and dark"
+      onClick={toggle}
+    >
+      <Sun className="hidden dark:block" aria-hidden />
+      <Moon className="dark:hidden" aria-hidden />
+    </Button>
   );
 }

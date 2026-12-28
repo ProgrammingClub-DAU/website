@@ -1,4 +1,4 @@
-/* Programming Club: a 4.3-second opening identity. No dependencies. */
+/* Programming Club: the opening identity. 4.3 seconds at speed 1. No dependencies. */
 (() => {
   const SHAPE = 'M125 86 L111 103 C101 90 91 86 80 87 C65 87 54 99 54 116 C54 132 65 144 79 144 C90 144 98 137 108 125 L143 82 C153 70 166 65 179 65 C208 65 230 87 230 116 C230 145 208 168 179 168 C169 168 160 165 152 161 L152 187 L130 207 L130 144 L143 129 C154 141 164 147 177 147 C194 147 208 134 208 117 C208 100 195 87 179 87 C167 87 160 93 152 103 L116 147 C106 160 93 166 79 166 C52 166 32 145 32 116 C32 87 53 65 81 65 C99 65 113 72 125 86 Z';
   // Fixed vector wordmark: Nimbus Sans Bold, consistent spacing on every device.
@@ -50,9 +50,12 @@
       root.querySelector('.skip')?.addEventListener('click',()=>this.finish('skipped'),{signal:this.abort.signal});
       root.querySelector('.replay').addEventListener('click',()=>this.play(),{signal:this.abort.signal});
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!this.finished&&this.hasAttribute('overlay'))this.finish('skipped');},{signal:this.abort.signal});
+      // A press anywhere, or an attempt to scroll, means the visitor wants the page.
+      for(const type of ['pointerdown','wheel'])this.addEventListener(type,()=>{if(!this.finished&&this.hasAttribute('overlay'))this.finish('skipped');},{signal:this.abort.signal,passive:true});
       this.reduced.addEventListener('change',e=>{if(e.matches&&!this.finished)this.finish('reduced-motion');},{signal:this.abort.signal});
       let seen=false;
       if(this.hasAttribute('once')){try{seen=sessionStorage.getItem(this.storageKey)==='1';}catch{}}
+      if(this.hasAttribute('only')&&location.pathname!==this.getAttribute('only'))seen=true;
       if(seen){this.finished=false;this.finish('already-seen');}else this.play();
     }
     get storageKey(){return this.getAttribute('storage-key')||'programming-club:intro:v2';}
@@ -67,7 +70,10 @@
       }
       if(this.reduced.matches){this.finish('reduced-motion');return;}
       void this.scene.offsetWidth;this.scene.classList.add('playing');
-      this.timer=setTimeout(()=>this.finish('complete'),this.hasAttribute('mark-only')?2200:4300);
+      // `speed` plays the same film faster. The artwork is timed for 1.
+      const speed=Number(this.getAttribute('speed'))||1;
+      if(speed!==1)for(const a of this.shadowRoot.getAnimations?.()??[])a.playbackRate=speed;
+      this.timer=setTimeout(()=>this.finish('complete'),(this.hasAttribute('mark-only')?2200:4300)/speed);
     }
     finish(reason='skipped'){
       if(this.finished)return;
@@ -76,7 +82,7 @@
       const complete=()=>{
         if(this.hasAttribute('overlay'))this.hidden=true;
         this.release();
-        if(this.hasAttribute('once')){try{sessionStorage.setItem(this.storageKey,'1');}catch{}}
+        if(this.hasAttribute('once')&&reason!=='already-seen'){try{sessionStorage.setItem(this.storageKey,'1');}catch{}}
         this.dispatchEvent(new CustomEvent('intro-complete',{bubbles:true,composed:true,detail:{reason}}));
       };
       if(this.hasAttribute('overlay')&&reason==='complete'&&!this.reduced.matches){this.scene.classList.add('leaving');this.exitTimer=setTimeout(complete,350);}else complete();
