@@ -24,6 +24,7 @@ export default async function LeaderboardPage() {
   return (
     <>
       <PageHeader
+        algorithm="heapsort"
         title="Leaderboard"
         description="Members ranked by rating, solves, contests or attendance."
       />

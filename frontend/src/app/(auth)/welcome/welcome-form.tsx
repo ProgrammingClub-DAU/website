@@ -132,7 +132,7 @@ export default function WelcomeForm() {
     <div className="relative flex min-h-[calc(100dvh-4rem)] flex-col items-center justify-center px-5 py-14">
       <PixelField />
       <div className="relative w-full max-w-lg rounded-panel border border-border bg-surface p-7 shadow-float sm:p-9">
-        <h1 className="font-heading text-3xl font-bold tracking-[-0.02em]">
+        <h1 className="font-heading text-3xl font-medium tracking-[-0.02em]">
           {firstName ? `Welcome, ${firstName}` : "Welcome"}
         </h1>
         <p className="mt-2 text-body text-fg-muted">Check your name and pick your year. That is all we need.</p>

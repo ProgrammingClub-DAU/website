@@ -109,7 +109,7 @@ function Compare() {
 export default function ComparePage() {
   return (
     <>
-      <PageHeader title="Compare members" description="Ratings, problems solved and shared contests, side by side." />
+      <PageHeader algorithm="race" title="Compare members" description="Ratings, problems solved and shared contests, side by side." />
       <Section>
         <Suspense fallback={<Skeleton className="h-16" />}>
           <Compare />

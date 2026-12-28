@@ -182,7 +182,7 @@ function WinnerRow({ winner }: { winner: EventWinner }) {
         href={`/profile/${winner.userId}`}
         className="flex items-center gap-3.5 rounded-control py-3 transition-colors hover:bg-surface-2"
       >
-        <span className="w-7 text-center font-heading text-xl font-bold tabular-nums">{winner.position}</span>
+        <span className="w-7 text-center font-heading text-xl font-medium tabular-nums">{winner.position}</span>
         <Avatar src={winner.avatarUrl} name={winner.name} size={40} />
         <span className="min-w-0">
           <span className="block truncate text-body font-semibold">{winner.name}</span>

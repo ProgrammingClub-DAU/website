@@ -30,7 +30,7 @@ export function Footer() {
         <div className="col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2.5">
             <Image src="/logo-mark.png" alt="" width={36} height={36} className="size-9 rounded-full" />
-            <p className="font-heading text-body font-bold tracking-tight">
+            <p className="font-heading text-body font-medium tracking-tight">
               {site.name} <span className="font-medium text-fg-muted">{site.suffix}</span>
             </p>
           </div>

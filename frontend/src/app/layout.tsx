@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, JetBrains_Mono } from "next/font/google";
+import { Funnel_Display, Geist, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 import { ThemeProvider } from "@/components/site/theme-provider";
@@ -11,16 +11,11 @@ import { site } from "@/lib/site";
 
 import { siteUrl } from "@/lib/site-url";
 
-/**
- * The one text face. Its width axis is what makes a second display face
- * unnecessary: globals.css sets headings wide and leaves body text at normal
- * width. Self-hosted by next/font, so there is no request to Google.
- */
-const archivo = Archivo({
-  variable: "--font-archivo",
-  subsets: ["latin"],
-  axes: ["wdth"],
-});
+/** Text, numbers and controls. Both faces are self-hosted by next/font. */
+const textFont = Geist({ variable: "--font-text", subsets: ["latin"] });
+
+/** Headings and large figures. */
+const displayFont = Funnel_Display({ variable: "--font-display", subsets: ["latin"] });
 
 /** Code blocks in blog posts and comments. Not preloaded: most pages have none. */
 const codeFont = JetBrains_Mono({
@@ -31,6 +26,9 @@ const codeFont = JetBrains_Mono({
 
 const description =
   "Contests, lectures, and a leaderboard synced from Codeforces and LeetCode, run by students at Dhirubhai Ambani University, Gandhinagar.";
+
+/** Lets go after three seconds, in case the intro's script never arrives. */
+const HOLD_FOR_INTRO = `try{if(!sessionStorage.getItem("programming-club:intro:v2")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){var d=document.documentElement.dataset;d.intro="wait";setTimeout(function(){if(d.intro==="wait"){delete d.intro}},3000)}}catch(e){}`;
 
 export const metadata: Metadata = {
   // Share cards need absolute URLs. See lib/site-url.ts for where this comes from.
@@ -67,7 +65,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${archivo.variable} ${codeFont.variable} h-full`}
+      className={`${textFont.variable} ${displayFont.variable} ${codeFont.variable} h-full`}
     >
       <body className="flex min-h-full flex-col">
         <ThemeProvider
@@ -82,12 +80,13 @@ export default function RootLayout({
           >
             Skip to content
           </a>
-          {/* The logo draws itself on the first visit to the home page in a session,
-              in under three seconds. A press, a scroll or Escape skips it, and it
-              does not play with reduced motion or once the page has been on screen
-              for a moment. The script marks the element before React starts. */}
+          {/* The logo draws itself on the first visit of a session, whichever page
+              that is. A press, a scroll or Escape skips it, and it does not play with
+              reduced motion. The inline script covers the page until the film is
+              ready, so nothing flashes up before it. */}
+          <script dangerouslySetInnerHTML={{ __html: HOLD_FOR_INTRO }} />
           <script async src="/club-intro.js" />
-          <programming-club-intro overlay="" once="" only="/" speed="1.6" for="main" suppressHydrationWarning />
+          <programming-club-intro overlay="" once="" speed="1.25" for="main" suppressHydrationWarning />
           <SiteChrome>
             <main id="main" className="flex-1 overflow-x-clip">
               {children}

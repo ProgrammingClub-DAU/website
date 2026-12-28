@@ -1,4 +1,5 @@
 
+import { Tilt } from "@/components/effects/tilt";
 import { MemberLinks } from "@/components/site/member-links";
 import { Avatar } from "@/components/ui/avatar";
 import { ListLink } from "@/components/ui/list-link";
@@ -23,7 +24,8 @@ export function MembersDirectory({ team }: { team: PublicMember[] }) {
       {leads.length > 0 && (
         <ul className="grid gap-4 sm:grid-cols-2">
           {leads.map((member) => (
-            <li key={member.id} className="relative flex items-center gap-5 rounded-panel bg-surface-2 p-5 sm:p-6">
+            <li key={member.id}>
+              <Tilt degrees={7} className="relative flex items-center gap-5 rounded-panel border border-border bg-surface p-5 sm:p-6">
               <Avatar src={member.avatarUrl} name={member.name} size={96} className="max-sm:!size-20" />
               <div className="min-w-0">
                 <h2 className="text-xl leading-tight font-bold">
@@ -36,6 +38,7 @@ export function MembersDirectory({ team }: { team: PublicMember[] }) {
                   <MemberLinks name={member.name} member={member} />
                 </div>
               </div>
+              </Tilt>
             </li>
           ))}
         </ul>
@@ -56,8 +59,8 @@ function pick(team: PublicMember[], roles: ClubRole[]): PublicMember[] {
 function Group({ title, members }: { title: string; members: PublicMember[] }) {
   if (members.length === 0) return null;
   return (
-    <section>
-      <h2 className="font-heading text-2xl font-bold tracking-[-0.015em]">{title}</h2>
+    <section className="reveal">
+      <h2 className="font-heading text-2xl font-medium tracking-[-0.015em]">{title}</h2>
       <ul className="mt-6 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
         {members.map((member) => (
           <PersonRow

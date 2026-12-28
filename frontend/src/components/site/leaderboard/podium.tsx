@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Crown } from "lucide-react";
 
+import { Tilt } from "@/components/effects/tilt";
 import { Avatar } from "@/components/ui/avatar";
 import { ListLink } from "@/components/ui/list-link";
 import { bannerArt } from "@/lib/banner-art";
@@ -67,66 +68,50 @@ export function Podium({ places, unit }: { places: PodiumPlace[]; unit: string }
 
 function Place({ place, index, unit }: { place: PodiumPlace; index: number; unit: string }) {
   const { banner, order, step, delay } = PLACES[index];
-  const card = useRef<HTMLDivElement>(null);
   const first = index === 0;
-
-  const tilt = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse" || !card.current) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width - 0.5;
-    const y = (event.clientY - box.top) / box.height - 0.5;
-    card.current.style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 14}deg)`;
-  };
 
   return (
     <li
       className={cn("podium-rise min-w-0 flex-1", order)}
       style={{ "--delay": `${delay}ms`, "--accent": banner.colors.accent } as CSSProperties}
     >
-      <div
-        className="[perspective:700px]"
-        onPointerMove={tilt}
-        onPointerLeave={() => card.current && (card.current.style.transform = "")}
+      <Tilt
+        className="dark relative rounded-panel border bg-cover bg-center text-foreground"
+        style={{ borderColor: banner.colors.accent, background: banner.colors.gradient }}
       >
-        <div
-          ref={card}
-          className="dark relative rounded-panel border bg-cover bg-center text-foreground transition-transform duration-200 ease-out"
-          style={{ borderColor: banner.colors.accent, background: banner.colors.gradient }}
-        >
-          <span
+        <span
+          aria-hidden
+          className="absolute inset-0 rounded-panel bg-cover bg-center opacity-20"
+          style={{ backgroundImage: bannerArt(banner) }}
+        />
+        {first && <span aria-hidden className="podium-shine absolute inset-0 overflow-hidden rounded-panel" />}
+        {first && (
+          <Crown
             aria-hidden
-            className="absolute inset-0 rounded-panel bg-cover bg-center opacity-20"
-            style={{ backgroundImage: bannerArt(banner) }}
+            className="podium-crown absolute -top-8 left-1/2 size-7 -translate-x-1/2 fill-current sm:size-8"
+            style={{ color: banner.colors.accent }}
           />
-          {first && <span aria-hidden className="podium-shine absolute inset-0 overflow-hidden rounded-panel" />}
-          {first && (
-            <Crown
-              aria-hidden
-              className="podium-crown absolute -top-8 left-1/2 size-7 -translate-x-1/2 fill-current sm:size-8"
-              style={{ color: banner.colors.accent }}
-            />
-          )}
-          <div className="relative flex flex-col items-center px-2 py-4 text-center sm:px-4 sm:py-5">
-            <span className="rounded-full p-0.5" style={{ background: banner.colors.accent }}>
-              <Avatar src={place.avatarUrl} name={place.name} size={first ? 64 : 52} />
-            </span>
-            <ListLink
-              href={`/profile/${place.id}`}
-              className="mt-2.5 line-clamp-2 max-w-full text-meta leading-snug font-semibold break-words text-white after:absolute after:inset-0 after:rounded-panel hover:underline hover:underline-offset-4 sm:line-clamp-1 sm:text-body"
-            >
-              {place.name}
-            </ListLink>
-            {place.handle && <p className="hidden max-w-full truncate text-meta text-white/75 sm:block">{place.handle}</p>}
-            <p className="mt-2 font-heading text-xl leading-none font-bold tabular-nums sm:text-3xl" style={{ color: banner.colors.text }}>
-              <CountUp value={place.value} delay={delay} />
-            </p>
-            <p className="mt-1 text-xs text-white/75">{place.detail ?? unit}</p>
-          </div>
+        )}
+        <div className="relative flex flex-col items-center px-2 py-4 text-center sm:px-4 sm:py-5">
+          <span className="rounded-full p-0.5" style={{ background: banner.colors.accent }}>
+            <Avatar src={place.avatarUrl} name={place.name} size={first ? 64 : 52} />
+          </span>
+          <ListLink
+            href={`/profile/${place.id}`}
+            className="mt-2.5 line-clamp-2 max-w-full text-meta leading-snug font-semibold break-words text-white after:absolute after:inset-0 after:rounded-panel hover:underline hover:underline-offset-4 sm:line-clamp-1 sm:text-body"
+          >
+            {place.name}
+          </ListLink>
+          {place.handle && <p className="hidden max-w-full truncate text-meta text-white/75 sm:block">{place.handle}</p>}
+          <p className="mt-2 font-heading text-xl leading-none font-medium tabular-nums sm:text-3xl" style={{ color: banner.colors.text }}>
+            <CountUp value={place.value} delay={delay} />
+          </p>
+          <p className="mt-1 text-xs text-white/75">{place.detail ?? unit}</p>
         </div>
-      </div>
+      </Tilt>
       <div
         aria-hidden
-        className={cn("mt-2 flex items-center justify-center rounded-t-control border-t-3 font-heading text-3xl font-bold sm:text-5xl", step)}
+        className={cn("mt-2 flex items-center justify-center rounded-t-control border-t-3 font-heading text-3xl font-medium sm:text-5xl", step)}
         style={{
           borderColor: banner.colors.accent,
           color: `color-mix(in srgb, ${banner.colors.accent} 70%, var(--foreground))`,

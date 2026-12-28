@@ -17,8 +17,8 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   /* Code only. Numbers use tabular figures in the text face instead. */
   --font-mono: var(--font-code), ui-monospace, "Cascadia Code", Consolas, monospace;
 
@@ -134,6 +134,7 @@
   --lc-knight: #2353cc;
   --lc-guardian: #8a2db8;
 
+  --aurora: 0.55;
   --nav-bg: var(--background);
   --shadow-float-value: 0 16px 40px -12px rgb(12 26 58 / 0.28);
   color-scheme: light;
@@ -160,7 +161,7 @@
   --action-hover: #ffd566;
   --on-action: #071a45;
   --medal: #ffcf57;
-  --feature: #13358a;
+  --feature: #0b1f57;
   --on-feature: #ffffff;
   --on-feature-muted: #d2defc;
 
@@ -183,6 +184,7 @@
   --lc-knight: #7299ff;
   --lc-guardian: #cf83ea;
 
+  --aurora: 1;
   --nav-bg: var(--background);
   --shadow-float-value: 0 20px 48px -12px rgb(0 0 0 / 0.65);
   color-scheme: dark;
@@ -199,13 +201,6 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-  }
-  /* Archivo's width axis is the display voice: headings are set wide, like a
-     scoreboard, and text stays at normal width. One family, two jobs. */
-  h1,
-  h2,
-  .font-heading {
-    font-stretch: 112%;
   }
   ::selection {
     background: color-mix(in srgb, var(--primary) 28%, transparent);
@@ -309,22 +304,134 @@ programming-club-intro[mark-only] {
   --intro-mark: min(300px, 38vw);
 }
 
+/* Before the first frame of the intro. See HOLD_FOR_INTRO in app/layout.tsx. */
+html[data-intro="wait"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #03060d;
+}
+
 /* ── Signature motion ────────────────────────────────────────────────────────
    Only transform, opacity and clip-path move, so none of this makes the browser
    lay the page out again. Everything here is off with reduced motion. */
 
-/* A light that follows the pointer (components/effects/spotlight.tsx). */
-.spotlight::before {
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 40deg;
+}
+.runs-round {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from var(--turn), transparent 0 58%, #4f82ff 74%, #cf83ea 84%, #ffc637 94%, transparent);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* The countdown: a dot-matrix clock on a faint grid, lit from the clock's side. */
+.countdown::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(24rem circle at var(--x, 80%) var(--y, 0%), rgb(255 255 255 / 0.16), transparent 70%);
-  opacity: 0.6;
+  background:
+    radial-gradient(30rem 16rem at 88% 50%, color-mix(in srgb, var(--medal) 13%, transparent), transparent),
+    radial-gradient(circle at 1px 1px, var(--hairline) 1px, transparent 0) 0 0 / 12px 12px;
+  mask-image: linear-gradient(90deg, transparent 10%, #000 60%);
+}
+.dot-digits rect {
+  transition: opacity 0.25s;
+}
+
+/* The aurora itself. Gradients rather than a blur filter, which costs far more. */
+.aurora {
+  position: absolute;
+  inset: -10% -15% 30%;
+  z-index: -2;
+  opacity: var(--aurora);
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+.aurora > * {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+/* A light that follows the pointer (components/effects/spotlight.tsx). */
+.spotlight::before,
+.spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(30rem circle at var(--x, 85%) var(--y, 0%), rgb(92 141 255 / 0.3), transparent 70%);
+  opacity: 0.75;
   transition: opacity 0.3s;
 }
-.spotlight:hover::before {
+/* The same light on the edge alone, brighter, turning gold at its centre. */
+.spotlight::after {
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(26rem circle at var(--x, 85%) var(--y, 0%), #ffd978, #7fa6ff 40%, transparent 75%);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+.spotlight-quiet::before,
+.spotlight-quiet::after {
+  opacity: 0;
+}
+.spotlight:hover::before,
+.spotlight:hover::after {
   opacity: 1;
+}
+
+/* Where a page header's algorithm runs: the right of the header, fading out
+   towards the words. On a phone it is a faint strip along the top. */
+.header-field {
+  inset: 0 0 auto auto;
+  width: 100%;
+  height: 100%;
+  opacity: 0.35;
+  mask-image: linear-gradient(200deg, #000 5%, transparent 55%);
+}
+@media (min-width: 768px) {
+  .header-field {
+    width: 50%;
+    opacity: 1;
+    mask-image: linear-gradient(90deg, transparent, #000 50%);
+  }
+}
+
+/* The main button catches the light. */
+.shine {
+  background-image: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 0.65) 50%, transparent 58%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
+}
+.shine:hover {
+  background-position: -30% 0;
+  transition:
+    background-position 0.7s ease-out,
+    background-color 0.15s;
+}
+
+/* The glow of the city behind the towers on the home page. */
+.skyline-sky {
+  background:
+    radial-gradient(70% 75% at 88% 108%, color-mix(in srgb, var(--cf-expert) 26%, transparent), transparent 72%),
+    radial-gradient(45% 45% at 52% 112%, color-mix(in srgb, var(--cf-specialist) 16%, transparent), transparent 75%);
+  border-bottom: 1px solid var(--hairline);
 }
 
 /* A leaderboard row wearing its member's banner: the colour over the right of the
@@ -347,6 +454,45 @@ programming-club-intro[mark-only] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The home page opens: the headline comes up word by word, then the rest. It
+     waits for the intro. */
+  @keyframes enter {
+    from {
+      transform: translateY(0.55em);
+      opacity: 0;
+      filter: blur(8px);
+    }
+  }
+  .enter {
+    animation: enter 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 80ms) backwards;
+  }
+  html[data-intro] .enter {
+    animation-play-state: paused;
+  }
+
+  /* Northern lights over the skyline: three soft bands drifting past each other. */
+  @keyframes aurora {
+    from {
+      transform: translate3d(-9%, 0, 0) rotate(-3deg) scaleY(0.9);
+    }
+    to {
+      transform: translate3d(9%, 5%, 0) rotate(4deg) scaleY(1.25);
+    }
+  }
+  .aurora > * {
+    animation: aurora calc(13s + var(--i) * 5s) ease-in-out calc(var(--i) * -4s) infinite alternate;
+  }
+
+  /* A light that runs round the practice panel. */
+  @keyframes run-round {
+    to {
+      --turn: 360deg;
+    }
+  }
+  .runs-round {
+    animation: run-round 7s linear infinite;
+  }
+
   /* The leaderboard's top three step up, third place first. */
   @keyframes podium-rise {
     from {
@@ -385,6 +531,17 @@ programming-club-intro[mark-only] {
 
   /* Drawn by scrolling, in CSS alone. Without support these are simply finished. */
   @supports (animation-timeline: view()) {
+    @keyframes reveal {
+      from {
+        transform: translateY(2.75rem);
+        opacity: 0;
+      }
+    }
+    .reveal {
+      animation: reveal cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(100%, 22rem);
+    }
     @keyframes ladder-step {
       from {
         transform: scaleY(0);

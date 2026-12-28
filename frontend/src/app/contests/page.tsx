@@ -28,6 +28,7 @@ export default async function ContestsPage() {
   return (
     <>
       <PageHeader
+        algorithm="sieve"
         title="Contests"
         description="Contests the club has run on Codeforces, each with its own club ranklist and a record of who went back to solve what they missed."
       />
@@ -40,7 +41,7 @@ export default async function ContestsPage() {
                   href={`/contests/seasons/${season.id}`}
                   className="block h-full rounded-panel bg-surface-2 p-6 transition-colors hover:bg-surface-3"
                 >
-                  <h2 className="font-heading text-xl leading-tight font-bold">{season.name}</h2>
+                  <h2 className="font-heading text-xl leading-tight font-medium">{season.name}</h2>
                   <p className="mt-1 text-sm text-fg-muted">
                     {formatDay(season.startsOn)} to {formatDay(season.endsOn)}.{" "}
                     {season.countBest != null

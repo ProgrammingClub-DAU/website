@@ -44,7 +44,7 @@ export function TopicStrengthChart({ data, viewer = "member" }: TopicStrengthCha
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="font-heading text-xl font-bold tracking-[-0.01em]">
+        <h2 className="font-heading text-xl font-medium tracking-[-0.01em]">
           {third ? "Level by topic" : "Your level by topic"}
         </h2>
         <p className="mt-1 max-w-[64ch] text-sm text-fg-muted text-pretty">

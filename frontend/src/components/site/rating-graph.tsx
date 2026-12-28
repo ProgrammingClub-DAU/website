@@ -380,7 +380,7 @@ export function RatingGraph({
             </span>
           </div>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-heading text-base font-semibold text-foreground">
+            <span className="font-heading text-base font-medium text-foreground">
               {activePoint.rating}
             </span>
             <span

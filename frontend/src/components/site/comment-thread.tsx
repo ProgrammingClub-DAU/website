@@ -88,7 +88,7 @@ export function CommentThread({ postId }: { postId: number | string }) {
 
   return (
     <section className="mt-16 border-t border-hairline pt-8">
-      <h2 className="font-heading text-xl font-bold">
+      <h2 className="font-heading text-xl font-medium">
         Comments{comments && comments.length > 0 && <span className="ml-2 font-normal text-fg-muted">{comments.length}</span>}
       </h2>
 

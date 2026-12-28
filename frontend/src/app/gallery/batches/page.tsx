@@ -48,7 +48,7 @@ export default async function BatchGalleryPage({
 
   return (
     <>
-      <PageHeader title="Gallery" description="The club's members, by the year they joined.">
+      <PageHeader algorithm="flood" title="Gallery" description="The club's members, by the year they joined.">
         <GalleryTabs active="batches" />
       </PageHeader>
 

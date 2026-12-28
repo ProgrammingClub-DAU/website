@@ -34,7 +34,7 @@ export function RankLadder({ ratings }: { ratings: number[] }) {
                 } as CSSProperties
               }
             >
-              <p className="pt-2 font-heading text-lg font-bold tabular-nums sm:text-2xl" style={{ color: rank.color }}>
+              <p className="pt-2 font-heading text-lg font-medium tabular-nums sm:text-2xl" style={{ color: rank.color }}>
                 {counts[i]}
                 <span className="sr-only"> members</span>
               </p>

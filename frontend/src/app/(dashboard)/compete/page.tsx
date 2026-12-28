@@ -17,6 +17,7 @@ export default function BingoPage() {
   return (
     <>
       <PageHeader
+        algorithm="knight"
         title="CP Bingo"
         description="Race friends to a line of solved Codeforces problems on a shared grid."
       >
@@ -28,7 +29,7 @@ export default function BingoPage() {
           <ol className="space-y-6">
             {STEPS.map((step, i) => (
               <li key={step.title} className="flex gap-5">
-                <span className="w-6 shrink-0 font-heading text-2xl leading-tight font-bold text-primary">{i + 1}</span>
+                <span className="w-6 shrink-0 font-heading text-2xl leading-tight font-medium text-primary">{i + 1}</span>
                 <div>
                   <h2 className="text-lead font-bold">{step.title}</h2>
                   <p className="mt-0.5 max-w-[48ch] text-body text-fg-muted text-pretty">{step.body}</p>
@@ -43,7 +44,7 @@ export default function BingoPage() {
         <Example />
       </Section>
 
-      <Section className="grid gap-x-16 gap-y-5 pb-20 lg:grid-cols-2">
+      <Section className="reveal grid gap-x-16 gap-y-5 pb-20 lg:grid-cols-2">
         <SectionHeader title="Have a match code?" description="It is the six letters at the end of a match's link." />
         <JoinMatch />
         <p className="text-meta text-fg-muted lg:col-span-2">

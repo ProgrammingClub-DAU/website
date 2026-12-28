@@ -29,13 +29,15 @@ def open_page(browser):
     """Opens a path in a fresh context, and closes it afterwards."""
     contexts = []
 
-    def _open(path, width=1440, height=900, theme="dark", still=False):
+    def _open(path, width=1440, height=900, theme="dark", still=False, intro=False):
         context = browser.new_context(
             viewport={"width": width, "height": height},
             reduced_motion="reduce" if still else "no-preference",
         )
         contexts.append(context)
         context.add_init_script(f"localStorage.setItem('theme', '{theme}')")
+        if not intro:
+            context.add_init_script("sessionStorage.setItem('programming-club:intro:v2', '1')")
         page = context.new_page()
         page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)[:200]))

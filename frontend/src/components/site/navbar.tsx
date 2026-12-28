@@ -32,7 +32,7 @@ function Wordmark() {
       <button type="button" onClick={() => setPlaying(true)} aria-label="Draw the club mark" className="rounded-full">
         <Image src="/logo-mark.png" alt="" width={32} height={32} priority className="size-8 rounded-full" />
       </button>
-      <Link href="/" className="rounded-sm font-heading text-sm font-bold tracking-tight sm:text-body">
+      <Link href="/" className="rounded-sm font-heading text-sm font-medium tracking-tight sm:text-body">
         {site.name} <span className="font-medium text-fg-muted max-sm:sr-only">{site.suffix}</span>
       </Link>
       {playing && <ClubMarkReveal onClose={stop} />}
