@@ -1,513 +1,400 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import {
-  Trophy,
-  Plus,
-  RefreshCw,
-  Trash2,
-  Calendar,
-  ExternalLink,
-  Loader2,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { ExternalLink, ListOrdered, PencilLine, Plus, RefreshCw, Trash2 } from "lucide-react";
+
+import { AdminBody, AdminHeader, FormSheet, RowMenu, useConfirm, usePaging } from "@/components/admin/ui";
+import { SpotlightList } from "@/components/effects/spotlight";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/input";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill } from "@/components/ui/pill";
+import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/components/ui/toast";
+import { useArrival } from "@/hooks/use-arrival";
+import { apiErrorMessage } from "@/lib/api-error";
 import { contestService } from "@/lib/services/contests";
 import { seasonService } from "@/lib/services/seasons";
-import type {
-  ClubContestSummaryDto,
-  SeasonDto,
-  ClubContestKind,
-  ClubContestCreateRequest,
-  SeasonRequest,
-} from "@/types/api";
-import { serverDate } from "@/lib/utils";
-import { apiErrorMessage } from "@/lib/api-error";
+import { cn, formatDay, formatServerTimestamp, timeAgo } from "@/lib/utils";
+import type { ClubContestKind, ClubContestSummaryDto, SeasonDto } from "@/types/api";
 
 /** Codeforces numbers every gym, mashup and group contest from this id up. */
 const GYM_ID_FLOOR = 100000;
 
+const KINDS: Record<ClubContestKind, string> = {
+  OFFICIAL: "Official round",
+  GYM: "Gym",
+  MASHUP: "Mashup",
+  GROUP: "Group round",
+};
+
 export function ContestsManager() {
-  const [contests, setContests] = useState<ClubContestSummaryDto[]>([]);
+  const router = useRouter();
+  const [contests, setContests] = useState<ClubContestSummaryDto[] | null>(null);
   const [seasons, setSeasons] = useState<SeasonDto[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Contest Form State
-  const [cfContestId, setCfContestId] = useState("");
-  const [kind, setKind] = useState<ClubContestKind>("OFFICIAL");
-  const [selectedSeasonId, setSelectedSeasonId] = useState<string>("");
-  const [isAddingContest, setIsAddingContest] = useState(false);
-  const [contestError, setContestError] = useState<string | null>(null);
-
-  // Season Form State
-  const [seasonName, setSeasonName] = useState("");
-  const [startsOn, setStartsOn] = useState("");
-  const [endsOn, setEndsOn] = useState("");
-  const [countBest, setCountBest] = useState("");
-  const [isAddingSeason, setIsAddingSeason] = useState(false);
-  const [seasonError, setSeasonError] = useState<string | null>(null);
-
-  // Sync state
+  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<"rounds" | "seasons">("rounds");
+  const [adding, setAdding] = useState(false);
+  const [editingSeason, setEditingSeason] = useState<SeasonDto | "new" | null>(null);
   const [syncingId, setSyncingId] = useState<number | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  useArrival("new", () => setAdding(true));
 
-  const loadData = async () => {
+  const load = useCallback(async () => {
     try {
-      const [contestList, seasonList] = await Promise.all([
-        contestService.list(),
-        seasonService.list(),
-      ]);
-      setContests(contestList);
-      setSeasons(seasonList);
+      const [rounds, all] = await Promise.all([contestService.list(), seasonService.list()]);
+      setContests(rounds);
+      setSeasons(all);
+      setError(null);
     } catch (err) {
-      console.error("Failed to load contests data:", err);
-    } finally {
-      setLoading(false);
+      setError(apiErrorMessage(err, "Reload the page to try again."));
     }
-  };
-
-  useEffect(() => {
-    loadData();
   }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  /**
-   * Accepts a bare id or a pasted link -- codeforces.com/contest/1843,
-   * codeforces.com/gym/724781, codeforces.com/group/<code>/contest/123456 -- and
-   * picks the kind the id implies. Codeforces numbers every gym, mashup and group
-   * contest from 100000, and the backend refuses a kind that does not match the id;
-   * with "Official Round" preselected, every gym id used to be refused.
-   */
-  const handleContestInput = (value: string) => {
-    const trimmed = value.trim();
-    const link = trimmed.match(/codeforces\.com\/(group\/[^/]+\/contest|gym|contest)\/(\d+)/i);
-    const id = link ? link[2] : trimmed;
-    setCfContestId(id);
-    const numId = parseInt(id, 10);
-    if (!Number.isFinite(numId)) return;
-    if (link?.[1].toLowerCase().startsWith("group")) {
-      setKind("GROUP");
-    } else if (numId >= GYM_ID_FLOOR) {
-      if (kind === "OFFICIAL") setKind("GYM");
-    } else {
-      setKind("OFFICIAL");
-    }
-  };
-
-  const handleCreateContest = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setContestError(null);
-    const numId = parseInt(cfContestId, 10);
-    if (isNaN(numId) || numId <= 0) {
-      setContestError("Enter a valid Codeforces contest ID or paste the contest link.");
-      return;
-    }
-
-    setIsAddingContest(true);
+  const sync = async (contest: ClubContestSummaryDto) => {
+    setSyncingId(contest.id);
     try {
-      const payload: ClubContestCreateRequest = {
-        cfContestId: numId,
-        kind,
-        seasonId: selectedSeasonId ? parseInt(selectedSeasonId, 10) : null,
-      };
-      await contestService.create(payload);
-      setCfContestId("");
-      await loadData();
-    } catch (err: unknown) {
-      console.error("Failed to add contest:", err);
-      // The backend says exactly why: wrong kind for the id, API key not configured,
-      // no access to a private gym, no start time yet...
-      setContestError(apiErrorMessage(err, "Failed to add contest. Check the Codeforces contest ID."));
-    } finally {
-      setIsAddingContest(false);
-    }
-  };
-
-  const handleCreateSeason = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSeasonError(null);
-    if (!seasonName.trim() || !startsOn || !endsOn) {
-      setSeasonError("Please fill in season name, start date, and end date.");
-      return;
-    }
-
-    setIsAddingSeason(true);
-    try {
-      const payload: SeasonRequest = {
-        name: seasonName.trim(),
-        startsOn,
-        endsOn,
-        countBest: countBest.trim() ? parseInt(countBest, 10) : null,
-      };
-      await seasonService.create(payload);
-      setSeasonName("");
-      setStartsOn("");
-      setEndsOn("");
-      setCountBest("");
-      await loadData();
-    } catch (err: unknown) {
-      console.error("Failed to create season:", err);
-      setSeasonError(apiErrorMessage(err, "Failed to create season. Please check your inputs."));
-    } finally {
-      setIsAddingSeason(false);
-    }
-  };
-
-  const handleSyncContest = async (id: number) => {
-    setSyncingId(id);
-    try {
-      await contestService.sync(id);
-      await loadData();
+      await contestService.sync(contest.id);
+      await load();
+      toast.success(`The ranklist of ${contest.name} is up to date.`);
     } catch (err) {
-      console.error("Sync failed:", err);
-      alert(`Failed to sync contest with Codeforces: ${apiErrorMessage(err, "Please try again.")}`);
+      toast.error(apiErrorMessage(err, `Could not read ${contest.name} from Codeforces.`));
     } finally {
       setSyncingId(null);
     }
   };
 
-  const handleDeleteContest = async (id: number) => {
-    if (!window.confirm("Remove this club contest?")) return;
-    try {
-      await contestService.remove(id);
-      setContests((prev) => prev.filter((c) => c.id !== id));
-    } catch (err) {
-      console.error("Failed to remove contest:", err);
-      alert(`Failed to delete contest: ${apiErrorMessage(err, "Please try again.")}`);
-    }
-  };
+  const removeContest = (contest: ClubContestSummaryDto) =>
+    confirm({
+      title: `Remove ${contest.name}?`,
+      description: "Its ranklist and upsolving leave the site. The contest on Codeforces is not touched, so you can add it again.",
+      confirmLabel: "Remove round",
+      failure: "Could not remove the round.",
+      run: async () => {
+        await contestService.remove(contest.id);
+        setContests((list) => list?.filter((c) => c.id !== contest.id) ?? null);
+        toast.success(`${contest.name} was removed.`);
+      },
+    });
 
-  const handleDeleteSeason = async (id: number) => {
-    if (!window.confirm("Delete this season? Its contests will remain.")) return;
-    try {
-      await seasonService.remove(id);
-      setSeasons((prev) => prev.filter((s) => s.id !== id));
-    } catch (err) {
-      console.error("Failed to remove season:", err);
-      alert(`Failed to delete season: ${apiErrorMessage(err, "Please try again.")}`);
-    }
-  };
+  const removeSeason = (season: SeasonDto) =>
+    confirm({
+      title: `Delete the season ${season.name}?`,
+      description: "Its standings go. The rounds in it stay, without a season.",
+      confirmLabel: "Delete season",
+      failure: "Could not delete the season.",
+      run: async () => {
+        await seasonService.remove(season.id);
+        toast.success(`${season.name} was deleted.`);
+        await load();
+      },
+    });
 
-  if (loading) {
-    return (
-      <div className="p-12 text-center tabular-nums text-xs text-fg-muted animate-pulse">
-        Loading contests and seasons...
-      </div>
-    );
-  }
+  const { shown, pager } = usePaging(contests ?? [], 15, view);
+  const listClass = "divide-y divide-hairline rounded-panel border border-border bg-surface/92";
 
   return (
-    <div className="space-y-10">
-      {/* Forms Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Register Contest Form */}
-        <div className="rounded-panel border border-border bg-surface p-5 space-y-4">
-          <div className="border-b border-border pb-3">
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Trophy className="size-4 text-primary" />
-              Register Club Contest
-            </h3>
-            <p className="text-xs text-fg-muted mt-0.5">
-              Link an official, gym, mashup, or group round from Codeforces.
-            </p>
+    <>
+      <AdminHeader
+        tab="contests"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setEditingSeason("new")}>
+              New season
+            </Button>
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden /> Add a round
+            </Button>
+          </>
+        }
+      />
+      <AdminBody>
+        <Segmented
+          label="What to show"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "rounds", label: "Rounds", count: contests?.length },
+            { value: "seasons", label: "Seasons", count: contests ? seasons.length : undefined },
+          ]}
+        />
+
+        {error ? (
+          <Notice tone="error" title="The contests could not be loaded">
+            {error}
+          </Notice>
+        ) : !contests ? (
+          <div className="space-y-2">
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="h-16" />
+            ))}
           </div>
-
-          <form onSubmit={handleCreateContest} className="space-y-3">
-            {contestError && (
-              <div className="rounded-control bg-bad/10 border border-bad/20 p-2.5 text-xs text-bad">
-                {contestError}
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="cf-contest-id"
-                className="block text-xs tabular-nums text-fg-muted mb-1"
-              >
-                Codeforces Contest ID or link
-              </label>
-              <input
-                id="cf-contest-id"
-                type="text"
-                inputMode="numeric"
-                value={cfContestId}
-                onChange={(e) => handleContestInput(e.target.value)}
-                onPaste={(e) => {
-                  e.preventDefault();
-                  handleContestInput(e.clipboardData.getData("text"));
-                }}
-                placeholder="1843, 724781, or codeforces.com/gym/724781"
-                required
-                className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs tabular-nums text-fg-muted mb-1">
-                  Contest Kind
-                </label>
-                <select
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as ClubContestKind)}
-                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
-                >
-                  <option value="OFFICIAL">Official Round</option>
-                  <option value="GYM">Gym Contest</option>
-                  <option value="MASHUP">Mashup</option>
-                  <option value="GROUP">Group Round</option>
-                </select>
-                {parseInt(cfContestId, 10) >= GYM_ID_FLOOR && (
-                  <p className="mt-1 text-xs text-fg-muted">
-                    Gym, mashup and group contests are read with the club&apos;s Codeforces API key. For a
-                    private gym, the key&apos;s account must be a manager of the gym.
+        ) : view === "rounds" ? (
+          contests.length === 0 ? (
+            <Notice title="No club rounds yet" action={<Button onClick={() => setAdding(true)}>Add a round</Button>}>
+              Add a Codeforces contest, gym or mashup, and its ranklist among club members appears on the site.
+            </Notice>
+          ) : (
+            <SpotlightList className={listClass}>
+              {shown.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-x-6 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-surface-2/50">
+                  <div className="min-w-0 flex-1 basis-64">
+                    <Link href={`/contests/${c.id}`} className="text-sm font-semibold underline-offset-4 hover:underline">
+                      {c.name}
+                    </Link>
+                    <p className="mt-0.5 text-meta text-fg-muted">
+                      {formatServerTimestamp(c.startsAt, { day: "numeric", month: "short", year: "numeric" })}, {c.participantCount}{" "}
+                      {c.participantCount === 1 ? "member" : "members"} took part
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill>{KINDS[c.kind]}</Pill>
+                    {c.seasonName && <Pill tone="primary">{c.seasonName}</Pill>}
+                  </div>
+                  <p className="w-36 text-meta text-fg-muted">{c.lastSyncedAt ? `Read ${timeAgo(c.lastSyncedAt)}` : "Not read yet"}</p>
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <Button variant="outline" size="sm" disabled={syncingId !== null} onClick={() => sync(c)}>
+                      <RefreshCw className={cn(syncingId === c.id && "animate-spin")} aria-hidden />
+                      {syncingId === c.id ? "Reading…" : "Sync"}
+                    </Button>
+                    <RowMenu
+                      label={`More for ${c.name}`}
+                      actions={[
+                        { label: "Open the ranklist", icon: ListOrdered, onSelect: () => router.push(`/contests/${c.id}`) },
+                        c.url !== undefined && { label: "Open on Codeforces", icon: ExternalLink, onSelect: () => window.open(c.url, "_blank", "noopener,noreferrer") },
+                        { label: "Remove", icon: Trash2, danger: true, onSelect: () => removeContest(c) },
+                      ]}
+                    />
+                  </div>
+                </li>
+              ))}
+            </SpotlightList>
+          )
+        ) : seasons.length === 0 ? (
+          <Notice title="No seasons yet" action={<Button onClick={() => setEditingSeason("new")}>New season</Button>}>
+            A season adds up the points from its rounds into one championship table.
+          </Notice>
+        ) : (
+          <SpotlightList className={listClass}>
+            {seasons.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-x-6 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-surface-2/50">
+                <div className="min-w-0 flex-1 basis-64">
+                  <Link href={`/contests/seasons/${s.id}`} className="text-sm font-semibold underline-offset-4 hover:underline">
+                    {s.name}
+                  </Link>
+                  <p className="mt-0.5 text-meta text-fg-muted">
+                    {formatDay(s.startsOn)} to {formatDay(s.endsOn)}
                   </p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs tabular-nums text-fg-muted mb-1">
-                  Championship Season
-                </label>
-                <select
-                  value={selectedSeasonId}
-                  onChange={(e) => setSelectedSeasonId(e.target.value)}
-                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
-                >
-                  <option value="">None (Independent)</option>
-                  {seasons.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isAddingContest}
-              className="w-full rounded-panel bg-primary py-2.5 text-xs font-bold text-primary-foreground hover:bg-primary-hover transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
-            >
-              {isAddingContest ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-              {isAddingContest ? "Registering & Syncing..." : "Register Contest"}
-            </button>
-          </form>
-        </div>
-
-        {/* Create Season Form */}
-        <div className="rounded-panel border border-border bg-surface p-5 space-y-4">
-          <div className="border-b border-border pb-3">
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <Calendar className="size-4 text-warn" />
-              Create Championship Season
-            </h3>
-            <p className="text-xs text-fg-muted mt-0.5">
-              Group contests together into a seasonal leaderboard.
-            </p>
-          </div>
-
-          <form onSubmit={handleCreateSeason} className="space-y-3">
-            {seasonError && (
-              <div className="rounded-control bg-bad/10 border border-bad/20 p-2.5 text-xs text-bad">
-                {seasonError}
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs tabular-nums text-fg-muted mb-1">
-                Season Name
-              </label>
-              <input
-                type="text"
-                value={seasonName}
-                onChange={(e) => setSeasonName(e.target.value)}
-                placeholder="e.g. Autumn 2026 Championship"
-                required
-                className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs tabular-nums text-fg-muted mb-1">
-                  Start Date
-                </label>
-                <input
-                  type="date"
-                  value={startsOn}
-                  onChange={(e) => setStartsOn(e.target.value)}
-                  required
-                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
+                </div>
+                <p className="text-meta text-fg-muted">
+                  {s.countBest === null ? "Every round counts" : `Best ${s.countBest} rounds count`}
+                  {s.contestCount !== undefined && `, ${s.contestCount} so far`}
+                </p>
+                <RowMenu
+                  label={`More for ${s.name}`}
+                  actions={[
+                    { label: "Open the standings", icon: ListOrdered, onSelect: () => router.push(`/contests/seasons/${s.id}`) },
+                    { label: "Edit", icon: PencilLine, onSelect: () => setEditingSeason(s) },
+                    { label: "Delete", icon: Trash2, danger: true, onSelect: () => removeSeason(s) },
+                  ]}
                 />
-              </div>
+              </li>
+            ))}
+          </SpotlightList>
+        )}
+        {view === "rounds" && pager}
+      </AdminBody>
 
-              <div>
-                <label className="block text-xs tabular-nums text-fg-muted mb-1">
-                  End Date
-                </label>
-                <input
-                  type="date"
-                  value={endsOn}
-                  onChange={(e) => setEndsOn(e.target.value)}
-                  required
-                  className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary/50 focus:outline-none"
-                />
-              </div>
-            </div>
+      {adding && (
+        <RoundSheet
+          seasons={seasons}
+          onClose={() => setAdding(false)}
+          onSaved={async (name) => {
+            setAdding(false);
+            setView("rounds");
+            toast.success(`${name} was added.`);
+            await load();
+          }}
+        />
+      )}
+      {editingSeason && (
+        <SeasonSheet
+          key={editingSeason === "new" ? "new" : editingSeason.id}
+          season={editingSeason === "new" ? null : editingSeason}
+          onClose={() => setEditingSeason(null)}
+          onSaved={async (name) => {
+            setEditingSeason(null);
+            setView("seasons");
+            toast.success(`${name} was saved.`);
+            await load();
+          }}
+        />
+      )}
+      {confirmDialog}
+    </>
+  );
+}
 
-            <div>
-              <label className="block text-xs tabular-nums text-fg-muted mb-1">
-                Count Best K Contests (Optional)
-              </label>
-              <input
-                type="number"
-                value={countBest}
-                onChange={(e) => setCountBest(e.target.value)}
-                placeholder="Leave blank to count all contests"
-                className="w-full rounded-panel border border-border bg-surface-2 px-3 py-2 text-xs text-foreground placeholder:text-fg-subtle focus:border-primary/50 focus:outline-none"
-              />
-            </div>
+/**
+ * What a pasted link or bare id says: codeforces.com/contest/1843,
+ * codeforces.com/gym/724781, codeforces.com/group/<code>/contest/123456, 1843.
+ * The backend refuses a kind that does not match the id, so it is worked out here.
+ */
+function readContest(text: string, kind: ClubContestKind): { id: number | null; kind: ClubContestKind } {
+  const link = text.match(/codeforces\.com\/(group\/[^/]+\/contest|gym|contest)\/(\d+)/i);
+  const digits = link ? link[2] : text.trim();
+  if (!/^\d+$/.test(digits) || Number(digits) <= 0) return { id: null, kind };
+  const id = Number(digits);
+  if (link?.[1].toLowerCase().startsWith("group")) return { id, kind: "GROUP" };
+  if (id < GYM_ID_FLOOR) return { id, kind: "OFFICIAL" };
+  return { id, kind: kind === "OFFICIAL" ? "GYM" : kind };
+}
 
-            <button
-              type="submit"
-              disabled={isAddingSeason}
-              className="w-full rounded-panel bg-warn py-2.5 text-xs font-bold text-on-solid hover:bg-warn transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
-            >
-              {isAddingSeason ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
-              {isAddingSeason ? "Creating Season..." : "Create Season"}
-            </button>
-          </form>
-        </div>
+function RoundSheet({ seasons, onClose, onSaved }: { seasons: SeasonDto[]; onClose: () => void; onSaved: (name: string) => void | Promise<void> }) {
+  const [text, setText] = useState("");
+  const [kind, setKind] = useState<ClubContestKind>("OFFICIAL");
+  const [seasonId, setSeasonId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { id } = readContest(text, kind);
+
+  const save = async () => {
+    if (id === null) {
+      setError("That is not a contest link or number. Copy the address of the contest from Codeforces.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const added = await contestService.create({ cfContestId: id, kind, seasonId: seasonId ? Number(seasonId) : null });
+      await onSaved(added.name);
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not add the round. Check the link."));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormSheet
+      open
+      title="Add a club round"
+      description="Its name, times and ranklist are read from Codeforces, which can take a minute."
+      dirty={text !== ""}
+      busy={busy}
+      error={error}
+      submitLabel="Add round"
+      onClose={onClose}
+      onSubmit={save}
+    >
+      <Field label="Contest link or number" required>
+        <Input
+          required
+          autoFocus
+          placeholder="https://codeforces.com/gym/724781"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setKind(readContest(e.target.value, kind).kind);
+          }}
+        />
+      </Field>
+      <Field
+        label="Kind"
+        required
+        hint={
+          id !== null && id >= GYM_ID_FLOOR
+            ? "Read with the club's Codeforces API key. For a private gym, that account must be one of its managers."
+            : "Worked out from the link. Change it only if this is a mashup."
+        }
+      >
+        <Select value={kind} onChange={(e) => setKind(e.target.value as ClubContestKind)}>
+          {(Object.keys(KINDS) as ClubContestKind[]).map((k) => (
+            <option key={k} value={k}>
+              {KINDS[k]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Season" hint="Its points then count in that season's championship.">
+        <Select value={seasonId} onChange={(e) => setSeasonId(e.target.value)}>
+          <option value="">Not in a season</option>
+          {seasons.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </FormSheet>
+  );
+}
+
+function SeasonSheet({ season, onClose, onSaved }: { season: SeasonDto | null; onClose: () => void; onSaved: (name: string) => void | Promise<void> }) {
+  const [initial] = useState({
+    name: season?.name ?? "",
+    startsOn: season?.startsOn ?? "",
+    endsOn: season?.endsOn ?? "",
+    countBest: season?.countBest?.toString() ?? "",
+  });
+  const [form, setForm] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async () => {
+    if (form.endsOn < form.startsOn) {
+      setError("The season ends before it starts.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const payload = {
+      name: form.name.trim(),
+      startsOn: form.startsOn,
+      endsOn: form.endsOn,
+      countBest: form.countBest ? Number(form.countBest) : null,
+    };
+    try {
+      if (season) await seasonService.update(season.id, payload);
+      else await seasonService.create(payload);
+      await onSaved(payload.name);
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not save the season."));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormSheet
+      open
+      title={season ? "Edit season" : "New season"}
+      description="Points from its rounds add up to one championship table."
+      dirty={JSON.stringify(form) !== JSON.stringify(initial)}
+      busy={busy}
+      error={error}
+      submitLabel={season ? "Save changes" : "Create season"}
+      onClose={onClose}
+      onSubmit={save}
+    >
+      <Field label="Name" required>
+        <Input required autoFocus maxLength={100} placeholder="Autumn 2026" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Starts" required>
+          <Input required type="date" value={form.startsOn} onChange={(e) => setForm({ ...form, startsOn: e.target.value })} />
+        </Field>
+        <Field label="Ends" required>
+          <Input required type="date" value={form.endsOn} onChange={(e) => setForm({ ...form, endsOn: e.target.value })} />
+        </Field>
       </div>
-
-      {/* Contests Table */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h3 className="text-base font-bold text-foreground">Registered Contests ({contests.length})</h3>
-        </div>
-
-        <div className="overflow-x-auto rounded-panel border border-border bg-surface">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-surface-2 text-xs tabular-nums text-fg-muted">
-                <th className="py-3 px-4">Contest</th>
-                <th className="py-3 px-3">Kind</th>
-                <th className="py-3 px-3">Season</th>
-                <th className="py-3 px-3 text-center">Participants</th>
-                <th className="py-3 px-3">Last Synced</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline tabular-nums">
-              {contests.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-fg-muted">
-                    No club contests added yet.
-                  </td>
-                </tr>
-              ) : (
-                contests.map((c) => (
-                  <tr key={c.id} className="hover:bg-surface-2 transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="font-sans font-medium text-foreground flex items-center gap-1.5">
-                        {c.name}
-                        {c.url && (
-                          <a href={c.url} target="_blank" rel="noreferrer" className="text-fg-subtle hover:text-foreground">
-                            <ExternalLink className="size-3" />
-                          </a>
-                        )}
-                      </div>
-                      <div className="text-xs text-fg-muted">CF #{c.cfContestId}</div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-surface-2 border border-border text-fg-muted">
-                        {c.kind}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-fg-muted">{c.seasonName || "—"}</td>
-                    <td className="py-3 px-3 text-center text-foreground tabular-nums">{c.participantCount}</td>
-                    <td className="py-3 px-3 text-fg-subtle text-xs">
-                      {c.lastSyncedAt ? serverDate(c.lastSyncedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Never"}
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => handleSyncContest(c.id)}
-                        disabled={syncingId === c.id}
-                        className="inline-flex items-center gap-1 rounded-control border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs text-primary hover:bg-primary/20 transition-all disabled:opacity-50"
-                      >
-                        <RefreshCw className={`size-3 ${syncingId === c.id ? "animate-spin" : ""}`} />
-                        Sync
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteContest(c.id)}
-                        className="inline-flex items-center gap-1 rounded-control border border-bad/30 bg-bad/10 px-2.5 py-1 text-xs text-bad hover:bg-bad/20 transition-all"
-                      >
-                        <Trash2 className="size-3" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Seasons Table */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h3 className="text-base font-bold text-foreground">Championship Seasons ({seasons.length})</h3>
-        </div>
-
-        <div className="overflow-x-auto rounded-panel border border-border bg-surface">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-surface-2 text-xs tabular-nums text-fg-muted">
-                <th className="py-3 px-4">Season</th>
-                <th className="py-3 px-3">Timeline</th>
-                <th className="py-3 px-3">Rule</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-hairline tabular-nums">
-              {seasons.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-fg-muted">
-                    No seasons created yet.
-                  </td>
-                </tr>
-              ) : (
-                seasons.map((s) => (
-                  <tr key={s.id} className="hover:bg-surface-2 transition-colors">
-                    <td className="py-3 px-4 font-sans font-medium text-foreground">{s.name}</td>
-                    <td className="py-3 px-3 text-fg-muted">
-                      {s.startsOn} to {s.endsOn}
-                    </td>
-                    <td className="py-3 px-3 text-warn">
-                      {s.countBest != null ? `Best ${s.countBest}` : "All Counted"}
-                    </td>
-                    <td className="py-3 px-4 text-right space-x-2">
-                      <Link
-                        href={`/contests/seasons/${s.id}`}
-                        className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-2 px-2.5 py-1 text-xs text-foreground hover:bg-surface-2 transition-all"
-                      >
-                        Standings
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSeason(s.id)}
-                        className="inline-flex items-center gap-1 rounded-control border border-bad/30 bg-bad/10 px-2.5 py-1 text-xs text-bad hover:bg-bad/20 transition-all"
-                      >
-                        <Trash2 className="size-3" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      <Field label="Rounds that count" hint="Each member's best rounds, up to this many. Leave empty to count them all.">
+        <Input type="number" min={1} inputMode="numeric" value={form.countBest} onChange={(e) => setForm({ ...form, countBest: e.target.value })} />
+      </Field>
+    </FormSheet>
   );
 }

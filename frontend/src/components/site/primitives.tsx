@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { AlgorithmField } from "@/components/effects/algorithm-field";
+import { Decode } from "@/components/effects/decode";
 import { ALGORITHMS, type AlgorithmKey } from "@/lib/algorithms";
 import { rankColor, type CfRankKey } from "@/lib/cf-ranks";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div className="min-w-0">
           <h1 className="font-heading text-[clamp(2rem,4.5vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-balance">
-            {title}
+            {typeof title === "string" ? <Decode text={title} /> : title}
           </h1>
           {description && (
             <p className="mt-3 max-w-[62ch] text-body text-fg-muted text-pretty md:text-base">{description}</p>

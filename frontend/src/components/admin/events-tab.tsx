@@ -1,35 +1,33 @@
 "use client";
 
-// The Events tab of the admin dashboard, loaded on demand by admin/page.tsx.
-import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { eventsService, type EventRequest } from "@/lib/services/events";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { openUploadWidget } from "@/lib/cloudinary";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { EVENT_TYPE_LABELS, type EventType, type Event } from "@/types/api";
-import {
-  Calendar,
-  Plus,
-  Trash2,
-  Edit2,
-  RotateCcw,
-  CheckCircle2,
-  XCircle,
-  Loader2,
-  Upload,
-  UserCheck,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Ban, CalendarDays, CheckCircle2, ExternalLink, PencilLine, Plus, RotateCcw, Trash2, UserCheck } from "lucide-react";
 
-/**
- * The event form's fields.
- *
- * Strings rather than nulls for the optional URLs: this is what an input
- * element holds, and converting once on submit beats a null check on every
- * keystroke.
- */
-interface EventFormState {
+import { AdminBody, AdminHeader, FormSheet, ImageInput, RowMenu, SearchInput, Toggle, useConfirm, usePaging } from "@/components/admin/ui";
+import { SpotlightList } from "@/components/effects/spotlight";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill, type Tone } from "@/components/ui/pill";
+import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/components/ui/toast";
+import { useArrival } from "@/hooks/use-arrival";
+import { apiErrorMessage } from "@/lib/api-error";
+import { eventsService, type EventRequest } from "@/lib/services/events";
+import { formatEventDate, istDate } from "@/lib/utils";
+import { EVENT_TYPE_LABELS, type Event, type EventStatus, type EventType } from "@/types/api";
+
+export const EVENT_STATUS: Record<EventStatus, { label: string; tone: Tone }> = {
+  UPCOMING: { label: "Upcoming", tone: "ok" },
+  COMPLETED: { label: "Completed", tone: "neutral" },
+  CANCELLED: { label: "Cancelled", tone: "bad" },
+};
+
+interface EventForm {
   title: string;
   description: string;
   eventDate: string;
@@ -42,8 +40,8 @@ interface EventFormState {
   showAttendeeCount: boolean;
 }
 
-/** A new event publishes nothing until somebody decides it should. */
-const EMPTY_EVENT_FORM: EventFormState = {
+/** Nothing is public until somebody turns it on. */
+const EMPTY: EventForm = {
   title: "",
   description: "",
   eventDate: "",
@@ -56,709 +54,335 @@ const EMPTY_EVENT_FORM: EventFormState = {
   showAttendeeCount: false,
 };
 
-// ══════════════════════════════════════════════════════════════════
-// TAB 2: EVENTS MANAGEMENT
-// ══════════════════════════════════════════════════════════════════
+const formFrom = (event: Event): EventForm => ({
+  title: event.title,
+  description: event.description ?? "",
+  eventDate: event.eventDate?.slice(0, 16) ?? "",
+  location: event.location,
+  coverImageUrl: event.coverImageUrl ?? "",
+  eventType: event.eventType ?? "",
+  codeforcesContestUrl: event.codeforcesContestUrl ?? "",
+  showContestLink: event.showContestLink,
+  showWinners: event.showWinners,
+  showAttendeeCount: event.showAttendeeCount,
+});
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "a, b and c" */
+const listed = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
+type Show = "UPCOMING" | "COMPLETED" | "CANCELLED";
 
 export function EventsTab() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const router = useRouter();
+  const [events, setEvents] = useState<Event[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [show, setShow] = useState<Show>("UPCOMING");
+  const [search, setSearch] = useState("");
+  /** The event in the form, "new" for one being planned, null when it is shut. */
+  const [editing, setEditing] = useState<Event | "new" | null>(null);
+  const [now] = useState(() => Date.now());
+  const [confirm, confirmDialog] = useConfirm();
+  useArrival("new", () => setEditing("new"));
 
-  const [formData, setFormData] = useState<EventFormState>(EMPTY_EVENT_FORM);
-
-  const fetchEvents = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async () => {
     try {
-      const data = await eventsService.getAllAdmin();
-      setEvents(data);
+      setEvents(await eventsService.getAllAdmin());
+      setError(null);
     } catch (err) {
-      console.error("Failed to load events:", err);
-      setStatusMessage({ type: "error", text: "Failed to load events." });
-    } finally {
-      setLoading(false);
+      setError(apiErrorMessage(err, "Reload the page to try again."));
     }
   }, []);
-
   useEffect(() => {
-    fetchEvents();
-  }, [fetchEvents]);
+    void load();
+  }, [load]);
 
-  const handleOpenCloudinaryCover = () => {
-    const opened = openUploadWidget({
-      folder: "cpclub/events",
-      onUpload: (url) => setFormData((prev) => ({ ...prev, coverImageUrl: url })),
+  const complete = (event: Event) =>
+    confirm({
+      title: `Close ${event.title}?`,
+      description: "It moves to past events and its attendance is locked. You can reopen it if something was missed.",
+      confirmLabel: "Mark as completed",
+      danger: false,
+      failure: "Could not close the event.",
+      run: async () => {
+        await eventsService.markCompleted(event.id);
+        toast.success(`${event.title} is completed.`);
+        await load();
+      },
     });
-    if (!opened) {
-      const url = window.prompt("Photo upload is unavailable. Paste a cover image URL instead:");
-      if (url) setFormData((prev) => ({ ...prev, coverImageUrl: url.trim() }));
-    }
-  };
 
-  const handleSaveEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.title || !formData.eventDate || !formData.location) {
-      setStatusMessage({ type: "error", text: "Please fill in all required fields." });
-      return;
-    }
+  const cancel = (event: Event) =>
+    confirm({
+      title: `Cancel ${event.title}?`,
+      description: "It stays on record as cancelled. You can reopen it later.",
+      confirmLabel: "Cancel the event",
+      failure: "Could not cancel the event.",
+      run: async () => {
+        await eventsService.cancel(event.id);
+        toast.success(`${event.title} is cancelled.`);
+        await load();
+      },
+    });
 
-    setIsSubmitting(true);
-    setStatusMessage(null);
-    try {
-      const payload: EventRequest = {
-        title: formData.title.trim(),
-        description: formData.description.trim() || null,
-        // datetime-local gives "YYYY-MM-DDTHH:mm"; the API expects a LocalDateTime,
-        // so send exactly what was typed rather than a UTC instant.
-        eventDate: formData.eventDate.length === 16 ? `${formData.eventDate}:00` : formData.eventDate,
-        location: formData.location.trim(),
-        coverImageUrl: formData.coverImageUrl.trim() || null,
-        eventType: formData.eventType || null,
-        codeforcesContestUrl: formData.codeforcesContestUrl.trim() || null,
-        showContestLink: formData.showContestLink,
-        showWinners: formData.showWinners,
-        showAttendeeCount: formData.showAttendeeCount,
-      };
-
-      if (editingEvent) {
-        const saved = await eventsService.updateEvent(editingEvent.id, payload);
-        // The message also says whether its Codeforces contest was added to Contests.
-        setStatusMessage({ type: "success", text: saved.message || "Event updated successfully." });
-      } else {
-        const saved = await eventsService.createEvent(payload);
-        setStatusMessage({ type: "success", text: saved.message || "Event created successfully." });
-      }
-
-      setShowCreateModal(false);
-      setEditingEvent(null);
-      setFormData(EMPTY_EVENT_FORM);
-      await fetchEvents();
-    } catch (err) {
-      console.error("Failed to save event:", err);
-      setStatusMessage({ type: "error", text: "Failed to save event." });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleMarkCompleted = async (id: number) => {
-    try {
-      await eventsService.markCompleted(id);
-      setStatusMessage({ type: "success", text: "Event marked as COMPLETED." });
-      await fetchEvents();
-    } catch (err) {
-      console.error("Failed to mark completed:", err);
-      setStatusMessage({ type: "error", text: "Failed to update event status." });
-    }
-  };
-
-  /**
-   * Puts an event back to upcoming.
-   *
-   * Warns when results are still published, rather than silently switching them
-   * off. An admin reopening an event to fix its attendance has not asked to
-   * un-announce its winners, and quietly clearing settings they would have to
-   * rebuild is the worse surprise -- but an "Upcoming" event showing a podium is
-   * a contradiction they should get to resolve deliberately.
-   */
-  const handleReopenEvent = async (event: Event) => {
+  /** Says what stays public, rather than switching it off without being asked. */
+  const reopen = (event: Event) => {
     const published = [
-      event.showContestLink && "the contest link",
-      event.showWinners && "the winners",
-      event.showAttendeeCount && "the attendance count",
-    ].filter(Boolean) as string[];
-
-    if (published.length > 0) {
-      const proceed = window.confirm(
-        `This event still publishes ${published.join(", ")}. ` +
-          "Reopening does not hide them, so the public page will show results for an " +
-          "event listed as upcoming. Reopen anyway?"
-      );
-      if (!proceed) return;
-    }
-
-    try {
-      await eventsService.reopen(event.id);
-      setStatusMessage({ type: "success", text: "Event reopened. Attendance can be edited again." });
-      await fetchEvents();
-    } catch (err) {
-      console.error("Failed to reopen event:", err);
-      setStatusMessage({ type: "error", text: "Failed to reopen event." });
-    }
+      event.showContestLink && "its contest link",
+      event.showWinners && "its winners",
+      event.showAttendeeCount && "how many attended",
+    ].filter((v): v is string => Boolean(v));
+    confirm({
+      title: `Reopen ${event.title}?`,
+      description:
+        published.length > 0
+          ? `The event page still shows ${listed(published)}, and will go on showing that for an event listed as upcoming. Edit the event to hide it.`
+          : "It goes back to upcoming, and its attendance can be changed again.",
+      confirmLabel: "Reopen",
+      danger: false,
+      failure: "Could not reopen the event.",
+      run: async () => {
+        await eventsService.reopen(event.id);
+        toast.success(`${event.title} is open again.`);
+        await load();
+      },
+    });
   };
 
-  // ── delete ──
-  const [deleting, setDeleting] = useState<{
-    event: Event;
-    attendees: number;
-    photos: number;
-    winners: number;
-  } | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  /**
-   * Opens the delete confirmation, after finding out what the event carries.
-   *
-   * The counts come from the event's own detail -- an admin sees them whatever
-   * the publication switches say -- so the dialog can state what will be lost
-   * before anything is sent.
-   */
-  const openDelete = async (event: Event) => {
-    setDeleteError(null);
+  /** Finds out what the event carries first, so the question can say what is lost. */
+  const remove = async (event: Event) => {
     try {
       const detail = await eventsService.getEventDetail(event.id);
-      setDeleting({
-        event,
-        attendees: detail.attendeeCount ?? 0,
-        photos: detail.photos.length,
-        winners: detail.winners.length,
+      const attendees = detail.attendeeCount ?? 0;
+      const records = [
+        attendees > 0 && plural(attendees, "attendance record"),
+        detail.photos.length > 0 && plural(detail.photos.length, "photo"),
+        detail.winners.length > 0 && plural(detail.winners.length, "winner"),
+      ].filter((v): v is string => Boolean(v));
+      confirm({
+        title: `Delete ${event.title}?`,
+        description:
+          records.length > 0
+            ? `This also deletes ${listed(records)}, and takes the photos out of the gallery. It cannot be undone. To keep the record, cancel the event instead.`
+            : "Nothing is recorded for it yet. This cannot be undone.",
+        confirmText: records.length > 0 ? event.title : undefined,
+        confirmLabel: "Delete event",
+        failure: "Could not delete the event.",
+        run: async () => {
+          // Forced only once the records have been listed and the name typed. If more
+          // were added since, the server refuses and says so.
+          await eventsService.deleteEvent(event.id, records.length > 0);
+          toast.success(`${event.title} was deleted.`);
+          await load();
+        },
       });
     } catch (err) {
-      console.error("Failed to inspect event before deleting:", err);
-      setStatusMessage({ type: "error", text: "Could not load the event to delete it." });
+      toast.error(apiErrorMessage(err, "Could not read the event to delete it."));
     }
   };
 
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    const { event, attendees, photos, winners } = deleting;
-    setDeleteBusy(true);
-    setDeleteError(null);
-    try {
-      // force only when the admin has been shown records and typed the name.
-      await eventsService.deleteEvent(event.id, attendees + photos + winners > 0);
-      setDeleting(null);
-      setStatusMessage({ type: "success", text: `"${event.title}" was deleted.` });
-      await fetchEvents();
-    } catch (err) {
-      // A 409 here means records were added after the dialog opened; the
-      // server's message says what, so it is shown as-is.
-      const message =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        "Could not delete the event.";
-      setDeleteError(message);
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const handleCancelEvent = async (id: number) => {
-    const confirm = window.confirm("Are you sure you want to cancel this event?");
-    if (!confirm) return;
-    try {
-      await eventsService.cancel(id);
-      setStatusMessage({ type: "success", text: "Event marked as CANCELLED." });
-      await fetchEvents();
-    } catch (err) {
-      console.error("Failed to cancel event:", err);
-      setStatusMessage({ type: "error", text: "Failed to cancel event." });
-    }
-  };
-
-  const openEdit = (ev: Event) => {
-    setEditingEvent(ev);
-    setFormData({
-      title: ev.title,
-      description: ev.description || "",
-      eventDate: ev.eventDate ? ev.eventDate.slice(0, 16) : "",
-      location: ev.location,
-      coverImageUrl: ev.coverImageUrl || "",
-      eventType: ev.eventType ?? "",
-      codeforcesContestUrl: ev.codeforcesContestUrl || "",
-      showContestLink: ev.showContestLink,
-      showWinners: ev.showWinners,
-      showAttendeeCount: ev.showAttendeeCount,
-    });
-    setShowCreateModal(true);
-  };
-
-  const columns: Column<Event>[] = [
-    {
-      key: "cover",
-      header: "Banner",
-      render: (e) => (
-        <div className="size-10 rounded-panel border border-border bg-surface-2 overflow-hidden flex items-center justify-center">
-          {e.coverImageUrl ? (
-            <Image src={e.coverImageUrl} alt={e.title} width={40} height={40} className="size-full object-cover" />
-          ) : (
-            <Calendar className="size-4 text-fg-muted" />
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "title",
-      header: "Title & Location",
-      render: (e) => (
-        <div>
-          <div className="font-semibold text-foreground">{e.title}</div>
-          <div className="text-xs text-fg-muted">{e.location}</div>
-        </div>
-      ),
-    },
-    {
-      key: "eventDate",
-      header: "Date & Time",
-      className: "text-xs",
-      render: (e) => (
-        <div>
-          {new Date(e.eventDate).toLocaleDateString("en-US", {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
-          <div className="text-fg-subtle text-xs">
-            {new Date(e.eventDate).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (e) => {
-        const colors = {
-          UPCOMING: "border-ok/40 bg-ok/10 text-ok",
-          COMPLETED: "border-info/40 bg-info/10 text-info",
-          CANCELLED: "border-bad/40 bg-bad/10 text-bad",
-        }[e.status] || "border-border bg-surface-2 text-fg-muted";
-        return (
-          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${colors}`}>
-            {e.status}
-          </span>
-        );
-      },
-    },
-    {
-      key: "attendees",
-      header: "Attendees",
-      render: (e) => (
-        <Link
-          href={`/admin/events/${e.id}`}
-          className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-2 px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors"
-        >
-          <UserCheck className="size-3.5" />
-          <span>Manage</span>
-        </Link>
-      ),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      render: (e) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <button
-            onClick={() => openEdit(e)}
-            title="Edit event"
-            className="rounded-control p-1 text-fg-muted hover:text-foreground"
-          >
-            <Edit2 className="size-4" />
-          </button>
-          {e.status === "UPCOMING" && (
-            <>
-              <button
-                onClick={() => handleMarkCompleted(e.id)}
-                title="Mark as completed"
-                className="rounded-control p-1 text-fg-muted hover:text-info"
-              >
-                <CheckCircle2 className="size-4" />
-              </button>
-              <button
-                onClick={() => handleCancelEvent(e.id)}
-                title="Cancel event"
-                className="rounded-control p-1 text-fg-muted hover:text-bad"
-              >
-                <XCircle className="size-4" />
-              </button>
-            </>
-          )}
-          {/* Completing an event freezes its attendance, so a mis-click used to
-              be unrecoverable. Cancelled events reopen the same way. */}
-          {e.status !== "UPCOMING" && (
-            <button
-              onClick={() => handleReopenEvent(e)}
-              title="Reopen event - puts it back to upcoming and unfreezes attendance"
-              className="rounded-control p-1 text-fg-muted hover:text-ok"
-            >
-              <RotateCcw className="size-4" />
-            </button>
-          )}
-          <button
-            onClick={() => openDelete(e)}
-            title="Delete event permanently"
-            aria-label={`Delete ${e.title}`}
-            className="rounded-control p-1 text-fg-muted hover:text-bad"
-          >
-            <Trash2 className="size-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
+  const matching = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const order = show === "UPCOMING" ? 1 : -1;
+    return (events ?? [])
+      .filter((e) => e.status === show && (!q || `${e.title} ${e.location}`.toLowerCase().includes(q)))
+      .sort((a, b) => order * a.eventDate.localeCompare(b.eventDate));
+  }, [events, show, search]);
+  const { shown, pager } = usePaging(matching, 12, `${show}|${search}`);
+  const count = (status: Show) => events?.filter((e) => e.status === status).length;
 
   return (
-    <div className="space-y-4">
-      {statusMessage && (
-        <div
-          className={`flex items-center justify-between rounded-panel border p-3 text-xs ${
-            statusMessage.type === "success"
-              ? "border-ok/30 bg-ok/10 text-ok"
-              : "border-bad/30 bg-bad/10 text-bad"
-          }`}
-        >
-          <span>{statusMessage.text}</span>
-          <button onClick={() => setStatusMessage(null)}>
-            <XCircle className="size-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-foreground">All Club Events</h2>
-        <button
-          onClick={() => {
-            setEditingEvent(null);
-            setFormData(EMPTY_EVENT_FORM);
-            setShowCreateModal(true);
-          }}
-          className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="size-4" />
-          Create Event
-        </button>
-      </div>
-
-      <div className="hidden sm:block">
-        <DataTable columns={columns} data={events} isLoading={loading} emptyMessage="No events created yet." />
-      </div>
-
-      <div className="block sm:hidden space-y-3">
-        {loading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-panel bg-surface-2" />
-          ))
-        ) : events.length === 0 ? (
-          <div className="rounded-panel border border-border bg-surface p-6 text-center text-sm text-fg-muted">
-            No events created yet.
-          </div>
-        ) : (
-          events.map((e) => {
-            const statusColors = {
-              UPCOMING: "border-ok/40 bg-ok/10 text-ok",
-              COMPLETED: "border-info/40 bg-info/10 text-info",
-              CANCELLED: "border-bad/40 bg-bad/10 text-bad",
-            }[e.status] || "border-border bg-surface-2 text-fg-muted";
-            
-            return (
-              <div key={e.id} className="rounded-panel border border-border bg-surface p-4 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="size-10 shrink-0 rounded-panel border border-border bg-surface-2 overflow-hidden flex items-center justify-center">
-                      {e.coverImageUrl ? (
-                        <Image src={e.coverImageUrl} alt={e.title} width={40} height={40} className="size-full object-cover" />
-                      ) : (
-                        <Calendar className="size-4 text-fg-muted" />
-                      )}
-                    </div>
-                    <div>
-                      <Link href={`/admin/events/${e.id}`} className="font-semibold text-foreground hover:underline line-clamp-1">{e.title}</Link>
-                      <div className="text-xs text-fg-muted">{e.location}</div>
-                    </div>
-                  </div>
-                  <div className="flex gap-1.5 flex-col items-end">
-                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-bold ${statusColors}`}>
-                      {e.status}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-border/50">
-                  <div>
-                    <div className="text-fg-subtle">Date</div>
-                    <div>
-                      {new Date(e.eventDate).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-                    </div>
-                  </div>
-                  <div className="flex justify-end items-center gap-2">
-                    <button onClick={() => openEdit(e)} className="p-2 rounded-control border border-border bg-surface-2 text-fg-muted hover:text-primary transition-colors">
-                      <Edit2 className="size-3.5" />
-                    </button>
-                    <button onClick={() => openDelete(e)} className="p-2 rounded-control border border-border bg-surface-2 text-fg-muted hover:text-bad transition-colors">
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title={deleting ? `Delete "${deleting.event.title}"?` : ""}
-        description={
-          deleting && deleting.attendees + deleting.photos + deleting.winners > 0 ? (
-            <>
-              <p>
-                This permanently deletes the event and everything recorded against it:{" "}
-                <strong className="text-foreground">
-                  {[
-                    deleting.attendees > 0 && `${deleting.attendees} attendance record${deleting.attendees === 1 ? "" : "s"}`,
-                    deleting.photos > 0 && `${deleting.photos} photo${deleting.photos === 1 ? "" : "s"}`,
-                    deleting.winners > 0 && `${deleting.winners} winner${deleting.winners === 1 ? "" : "s"}`,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                </strong>
-                . It cannot be undone, and the photos leave the gallery.
-              </p>
-              <p className="mt-2">
-                To take the event down but keep its record, <strong className="text-foreground">cancel</strong> it
-                instead.
-              </p>
-            </>
-          ) : (
-            <p>Nothing is recorded against this event yet. This cannot be undone.</p>
-          )
+    <>
+      <AdminHeader
+        tab="events"
+        actions={
+          <Button onClick={() => setEditing("new")}>
+            <Plus aria-hidden /> Plan an event
+          </Button>
         }
-        confirmText={
-          deleting && deleting.attendees + deleting.photos + deleting.winners > 0
-            ? deleting.event.title
-            : undefined
-        }
-        confirmLabel="Delete event"
-        busy={deleteBusy}
-        error={deleteError}
-        onConfirm={confirmDelete}
-        onCancel={() => {
-          if (!deleteBusy) setDeleting(null);
-        }}
       />
-
-      {/*
-        Modal for Create / Edit.
-
-        The form is taller than a phone screen -- title, description, date,
-        location, cover, type, contest URL and three switches. Centred and
-        unscrollable, its top and bottom were cut off with no way to reach them,
-        so Save could not be pressed at all.
-
-        The backdrop scrolls, and the panel pins to the top on small screens:
-        centring a tall panel pushes its head off the top edge.
-      */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background p-4 sm:items-center">
-          <div className="my-4 sm:my-auto w-full max-w-lg space-y-4 rounded-panel border border-border bg-surface p-5 sm:p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-foreground">
-                {editingEvent ? "Edit Event" : "Create New Event"}
-              </h3>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="text-fg-muted hover:text-foreground"
-              >
-                <XCircle className="size-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEvent} className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1">
-                  Event Title <span className="text-bad">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. ICPC Orientation & Mock Contest"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  placeholder="Event details, schedule, prerequisites..."
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-fg-muted mb-1">
-                    Date & Time <span className="text-bad">*</span>
-                  </label>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={formData.eventDate}
-                    onChange={(e) => setFormData({ ...formData, eventDate: e.target.value })}
-                    className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-fg-muted mb-1">
-                    Location <span className="text-bad">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Lab 301 / Online"
-                    value={formData.location}
-                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                    className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1">Cover Image URL</label>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    placeholder="https://res.cloudinary.com/..."
-                    value={formData.coverImageUrl}
-                    onChange={(e) => setFormData({ ...formData, coverImageUrl: e.target.value })}
-                    className="flex-1 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleOpenCloudinaryCover}
-                    className="inline-flex items-center gap-1 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-fg-muted hover:text-foreground"
-                  >
-                    <Upload className="size-3.5" />
-                    Upload
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="event-type"
-                  className="mb-1 block text-xs font-medium text-fg-muted"
-                >
-                  Event type
-                </label>
-                <select
-                  id="event-type"
-                  value={formData.eventType}
-                  onChange={(e) =>
-                    setFormData({ ...formData, eventType: e.target.value as EventType | "" })
-                  }
-                  className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                >
-                  <option value="">No type</option>
-                  {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((type) => (
-                    <option key={type} value={type}>
-                      {EVENT_TYPE_LABELS[type]}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs text-fg-subtle">
-                  The badge on the public timeline. Leave unset and the event simply carries
-                  none.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-fg-muted mb-1">
-                  Codeforces contest URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://codeforces.com/contest/1234"
-                  value={formData.codeforcesContestUrl}
-                  onChange={(e) =>
-                    setFormData({ ...formData, codeforcesContestUrl: e.target.value })
-                  }
-                  className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                />
-                <p className="mt-1 text-xs text-fg-subtle">
-                  Leave empty for a workshop or talk. Without a contest, the public page
-                  shows no results section at all.
-                </p>
-              </div>
-
-              {/* Three switches, not one: the club shares the link when the round
-                  opens, the winners only once it closes, and sometimes never
-                  publishes the turnout. Nothing here is on by default. */}
-              <fieldset className="rounded-control border border-border bg-surface-2 p-3">
-                <legend className="px-1 tabular-nums text-xs text-fg-subtle">
-                  Visible to the public
-                </legend>
-
-                <div className="space-y-2 pt-1">
-                  {(
-                    [
-                      {
-                        key: "showContestLink" as const,
-                        label: "Contest link",
-                        hint: "Publish once the round is open.",
-                      },
-                      {
-                        key: "showWinners" as const,
-                        label: "Winners",
-                        hint: "Record them any time; this announces them.",
-                      },
-                      {
-                        key: "showAttendeeCount" as const,
-                        label: "Number who attended",
-                        hint: "Turnout is hidden unless you publish it.",
-                      },
-                    ]
-                  ).map((item) => (
-                    <label key={item.key} className="flex cursor-pointer items-start gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={formData[item.key]}
-                        onChange={(e) =>
-                          setFormData({ ...formData, [item.key]: e.target.checked })
-                        }
-                        className="mt-0.5 size-3.5 accent-[var(--primary)]"
-                      />
-                      <span>
-                        <span className="block text-xs text-foreground">{item.label}</span>
-                        <span className="block text-xs text-fg-subtle">{item.hint}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
-              <div className="flex justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="rounded-control border border-border px-4 py-2 text-xs text-fg-muted hover:text-foreground"
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                >
-                  {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
-                  {editingEvent ? "Save Changes" : "Create Event"}
-                </button>
-              </div>
-            </form>
-          </div>
+      <AdminBody>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Which events"
+            value={show}
+            onChange={setShow}
+            options={(Object.keys(EVENT_STATUS) as Show[]).map((value) => ({ value, label: EVENT_STATUS[value].label, count: count(value) }))}
+          />
+          <SearchInput value={search} onChange={setSearch} label="Title or place" className="sm:ml-auto" />
         </div>
+
+        {error ? (
+          <Notice tone="error" title="The events could not be loaded">
+            {error}
+          </Notice>
+        ) : !events ? (
+          <div className="space-y-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-24" />
+            ))}
+          </div>
+        ) : matching.length === 0 ? (
+          <Notice
+            title={search ? "No event matches" : `No ${EVENT_STATUS[show].label.toLowerCase()} events`}
+            action={
+              show === "UPCOMING" && !search ? (
+                <Button onClick={() => setEditing("new")}>
+                  <Plus aria-hidden /> Plan an event
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <SpotlightList className="divide-y divide-hairline rounded-panel border border-border bg-surface/92">
+            {shown.map((event) => (
+              <li key={event.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 transition-colors hover:bg-surface-2/50 sm:p-4">
+                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-control bg-surface-3 max-sm:hidden">
+                  {event.coverImageUrl ? (
+                    <Image src={event.coverImageUrl} alt="" fill sizes="96px" className="object-cover" />
+                  ) : (
+                    <CalendarDays className="absolute inset-0 m-auto size-5 text-fg-subtle" aria-hidden />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 basis-60">
+                  <Link href={`/admin/events/${event.id}`} className="font-heading text-lead leading-snug font-medium underline-offset-4 hover:underline">
+                    {event.title}
+                  </Link>
+                  <p className="mt-0.5 text-meta text-fg-muted">
+                    {formatEventDate(event.eventDate, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}, {event.location}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
+                    {event.eventType && <Pill>{EVENT_TYPE_LABELS[event.eventType]}</Pill>}
+                    {event.status === "UPCOMING" && istDate(event.eventDate).getTime() < now && <Pill tone="warn">Date has passed</Pill>}
+                    {event.showWinners && <Pill tone="primary">Winners public</Pill>}
+                    {(event.registrationCount ?? 0) > 0 && <Pill>{plural(event.registrationCount ?? 0, "RSVP")}</Pill>}
+                  </div>
+                </div>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/admin/events/${event.id}`}>
+                      <UserCheck aria-hidden /> Attendance
+                    </Link>
+                  </Button>
+                  <RowMenu
+                    label={`More for ${event.title}`}
+                    actions={[
+                      { label: "Edit details", icon: PencilLine, onSelect: () => setEditing(event) },
+                      { label: "View on the site", icon: ExternalLink, onSelect: () => router.push(`/events/${event.id}`) },
+                      event.status === "UPCOMING" && { label: "Mark as completed", icon: CheckCircle2, onSelect: () => complete(event) },
+                      event.status === "UPCOMING" && { label: "Cancel the event", icon: Ban, onSelect: () => cancel(event) },
+                      event.status !== "UPCOMING" && { label: "Reopen", icon: RotateCcw, onSelect: () => reopen(event) },
+                      { label: "Delete", icon: Trash2, danger: true, onSelect: () => remove(event) },
+                    ]}
+                  />
+                </div>
+              </li>
+            ))}
+          </SpotlightList>
+        )}
+        {pager}
+      </AdminBody>
+      {editing && (
+        <EventSheet
+          key={editing === "new" ? "new" : editing.id}
+          event={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={async (message) => {
+            setEditing(null);
+            toast.success(message);
+            await load();
+          }}
+        />
       )}
-    </div>
+      {confirmDialog}
+    </>
+  );
+}
+
+/** Plans an event, or edits one. */
+export function EventSheet({ event, onClose, onSaved }: { event: Event | null; onClose: () => void; onSaved: (message: string) => void | Promise<void> }) {
+  const [initial] = useState(() => (event ? formFrom(event) : EMPTY));
+  const [form, setForm] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (change: Partial<EventForm>) => setForm((f) => ({ ...f, ...change }));
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    const payload: EventRequest = {
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      // The input gives "YYYY-MM-DDTHH:mm" and the API wants India's wall-clock
+      // time, so what was typed is sent as it is rather than as a UTC instant.
+      eventDate: form.eventDate.length === 16 ? `${form.eventDate}:00` : form.eventDate,
+      location: form.location.trim(),
+      coverImageUrl: form.coverImageUrl.trim() || null,
+      eventType: form.eventType || null,
+      codeforcesContestUrl: form.codeforcesContestUrl.trim() || null,
+      showContestLink: form.showContestLink,
+      showWinners: form.showWinners,
+      showAttendeeCount: form.showAttendeeCount,
+    };
+    try {
+      const saved = event ? await eventsService.updateEvent(event.id, payload) : await eventsService.createEvent(payload);
+      // The server's message also says whether its contest was added to Contests.
+      await onSaved(saved.message || (event ? "Changes saved." : "Event planned."));
+    } catch (err) {
+      setError(apiErrorMessage(err, "Could not save the event."));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormSheet
+      open
+      title={event ? "Edit event" : "Plan an event"}
+      dirty={JSON.stringify(form) !== JSON.stringify(initial)}
+      busy={busy}
+      error={error}
+      submitLabel={event ? "Save changes" : "Plan event"}
+      onClose={onClose}
+      onSubmit={save}
+    >
+      <Field label="Title" required>
+        <Input required maxLength={255} placeholder="ICPC orientation and mock contest" value={form.title} onChange={(e) => set({ title: e.target.value })} />
+      </Field>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Date and time" hint="In IST." required>
+          <Input required type="datetime-local" value={form.eventDate} onChange={(e) => set({ eventDate: e.target.value })} />
+        </Field>
+        <Field label="Place" required>
+          <Input required maxLength={255} placeholder="Lab 301, or Online" value={form.location} onChange={(e) => set({ location: e.target.value })} />
+        </Field>
+      </div>
+      <Field label="Description">
+        <Textarea rows={4} placeholder="What happens, who it is for, what to bring" value={form.description} onChange={(e) => set({ description: e.target.value })} />
+      </Field>
+      <Field label="Kind of event" hint="Shown as a label on the events page.">
+        <Select value={form.eventType} onChange={(e) => set({ eventType: e.target.value as EventType | "" })}>
+          <option value="">No label</option>
+          {(Object.keys(EVENT_TYPE_LABELS) as EventType[]).map((type) => (
+            <option key={type} value={type}>
+              {EVENT_TYPE_LABELS[type]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Cover photo">
+        <ImageInput folder="cpclub/events" value={form.coverImageUrl} onChange={(coverImageUrl) => set({ coverImageUrl })} />
+      </Field>
+      <Field label="Codeforces contest" hint="Its link. Leave empty for a lecture or a meet, and the event page has no results section.">
+        <Input type="url" placeholder="https://codeforces.com/contest/1234" value={form.codeforcesContestUrl} onChange={(e) => set({ codeforcesContestUrl: e.target.value })} />
+      </Field>
+      <fieldset className="rounded-panel border border-border px-4 pt-1 pb-1.5">
+        <legend className="px-1.5 text-sm font-semibold">Show on the site</legend>
+        <div className="divide-y divide-hairline">
+          <Toggle label="Contest link" hint="Turn on when the round opens." checked={form.showContestLink} onChange={(showContestLink) => set({ showContestLink })} />
+          <Toggle label="Winners" hint="Record them any time. This announces them." checked={form.showWinners} onChange={(showWinners) => set({ showWinners })} />
+          <Toggle label="How many attended" checked={form.showAttendeeCount} onChange={(showAttendeeCount) => set({ showAttendeeCount })} />
+        </div>
+      </fieldset>
+    </FormSheet>
   );
 }

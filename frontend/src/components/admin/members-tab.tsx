@@ -1,43 +1,28 @@
 "use client";
 
-// The Members tab of the admin dashboard. Moved out of admin/page.tsx, which
-// held every tab in one 1,800-line file; the page now loads each tab on demand.
-import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { useAuthStore, type ApiResponse } from "@/store/auth";
-import apiClient from "@/lib/axios";
-import { DataTable, type Column } from "@/components/ui/data-table";
-import { ClubRoleBadge } from "@/components/ui/club-role-badge";
-import { CLUB_ROLE_LABELS } from "@/lib/club-roles";
-import { ACADEMIC_YEAR_LABELS, type AcademicYear, type ClubRole } from "@/types/api";
-import {
-  Users,
-  Trash2,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Search,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ShieldCheck, ShieldOff, Trash2, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
 
-const ALL_CLUB_ROLES: ClubRole[] = [
-  "CONVENOR",
-  "DEPUTY_CONVENOR",
-  "CORE",
-  "ASSOCIATE_CORE",
-  "BATCH_REPRESENTATIVE",
-  "EX_PC_MEMBER",
-  "EX_CORE",
-  "EX_CDC",
-  "STUDENT",
-];
+import { AdminBody, AdminHeader, RowMenu, SearchInput, useConfirm, usePaging } from "@/components/admin/ui";
+import { Avatar } from "@/components/ui/avatar";
+import { Select } from "@/components/ui/input";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill } from "@/components/ui/pill";
+import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/components/ui/toast";
+import { apiErrorMessage } from "@/lib/api-error";
+import apiClient from "@/lib/axios";
+import { rankColor, ratingToRank } from "@/lib/cf-ranks";
+import { CLUB_ROLE_LABELS, getClubRoleLabel } from "@/lib/club-roles";
+import { cn } from "@/lib/utils";
+import { useAuthStore, type ApiResponse } from "@/store/auth";
+import { ACADEMIC_YEAR_LABELS, CLUB_HIERARCHY, type AcademicYear, type ClubRole } from "@/types/api";
 
 /**
- * One row of GET /api/users/all, which returns UserResponseDto.
- *
- * Not the UserLookup shape used by the attendee panel: that one calls the
- * Codeforces rating cfRating, while this endpoint calls it rating, and it also
- * carries the platform role that the Promote and Demote buttons act on.
+ * One row of GET /api/users/all, which returns UserResponseDto. Not UserLookup:
+ * that calls the Codeforces rating cfRating, and has no site role.
  */
 interface AdminMember {
   id: number;
@@ -56,340 +41,237 @@ interface AdminMember {
   role: string;
 }
 
-// ══════════════════════════════════════════════════════════════════
-// TAB 1: MEMBERS MANAGEMENT
-// ══════════════════════════════════════════════════════════════════
+type Show = "all" | "committee" | "admins" | "incomplete";
+type Sort = "name" | "newest" | "rating" | "post";
+
+const ROLES = Object.keys(CLUB_ROLE_LABELS) as ClubRole[];
+const inCommittee = (m: AdminMember) => m.clubRole !== null && CLUB_HIERARCHY.includes(m.clubRole);
+const isAdmin = (m: AdminMember) => m.role === "ROLE_ADMIN";
+
+const FILTERS: Record<Show, (m: AdminMember) => boolean> = {
+  all: () => true,
+  committee: inCommittee,
+  admins: isAdmin,
+  incomplete: (m) => !m.profileComplete,
+};
+
+const SORTS: Record<Sort, (a: AdminMember, b: AdminMember) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  newest: (a, b) => b.id - a.id,
+  rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+  post: (a, b) => ROLES.indexOf(a.clubRole ?? "STUDENT") - ROLES.indexOf(b.clubRole ?? "STUDENT") || a.name.localeCompare(b.name),
+};
+
+const COLUMNS = "lg:grid-cols-[minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(0,1fr)_14.5rem_4rem_2.25rem]";
 
 export function MembersTab() {
-  const { user: currentUser } = useAuthStore();
-  const [members, setMembers] = useState<AdminMember[]>([]);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const me = useAuthStore((s) => s.user?.id);
+  const [members, setMembers] = useState<AdminMember[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  const fetchMembers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await apiClient.get<ApiResponse<AdminMember[]>>("/api/users/all");
-      setMembers(res.data?.data || []);
-    } catch (err) {
-      console.error("Failed to load members:", err);
-      setStatusMessage({ type: "error", text: "Failed to fetch member list." });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [show, setShow] = useState<Show>("all");
+  const [sort, setSort] = useState<Sort>("name");
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
-    fetchMembers();
-  }, [fetchMembers]);
+    let ignore = false;
+    apiClient
+      .get<ApiResponse<AdminMember[]>>("/api/users/all")
+      .then((res) => !ignore && setMembers(res.data.data ?? []))
+      .catch((err) => !ignore && setError(apiErrorMessage(err, "Reload the page to try again.")));
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
-  const handleRoleChange = async (userId: number, newRole: ClubRole) => {
-    setActionLoadingId(userId);
-    setStatusMessage(null);
+  const patch = (id: number, change: Partial<AdminMember>) =>
+    setMembers((list) => list?.map((m) => (m.id === id ? { ...m, ...change } : m)) ?? null);
+
+  const changePost = async (member: AdminMember, clubRole: ClubRole) => {
+    setSavingId(member.id);
     try {
-      await apiClient.put(`/api/users/${userId}/club-role`, { clubRole: newRole });
-      setStatusMessage({ type: "success", text: "Club role updated successfully." });
-      await fetchMembers();
+      await apiClient.put(`/api/users/${member.id}/club-role`, { clubRole });
+      patch(member.id, { clubRole });
+      toast.success(`${member.name} is now ${getClubRoleLabel(clubRole)}.`);
     } catch (err) {
-      console.error("Failed to update club role:", err);
-      setStatusMessage({ type: "error", text: "Failed to update club role." });
+      toast.error(apiErrorMessage(err, `Could not change ${member.name}'s post.`));
     } finally {
-      setActionLoadingId(null);
+      setSavingId(null);
     }
   };
 
-  const handlePlatformRoleToggle = async (userId: number, currentRole: string) => {
-    const nextRole = currentRole === "ROLE_ADMIN" ? "ROLE_USER" : "ROLE_ADMIN";
-    const confirm = window.confirm(`Change platform permission to ${nextRole}?`);
-    if (!confirm) return;
-
-    setActionLoadingId(userId);
-    setStatusMessage(null);
-    try {
-      await apiClient.put(`/api/users/${userId}/role`, { role: nextRole });
-      setStatusMessage({ type: "success", text: `Platform role changed to ${nextRole}.` });
-      await fetchMembers();
-    } catch (err) {
-      console.error("Failed to toggle platform role:", err);
-      setStatusMessage({ type: "error", text: "Failed to change platform role." });
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleDeleteUser = async (userId: number, name: string) => {
-    const confirm = window.confirm(`Are you sure you want to delete user "${name}" (ID: ${userId})? This action cannot be undone.`);
-    if (!confirm) return;
-
-    setActionLoadingId(userId);
-    setStatusMessage(null);
-    try {
-      await apiClient.delete(`/api/users/${userId}`);
-      setStatusMessage({ type: "success", text: `User "${name}" deleted.` });
-      await fetchMembers();
-    } catch (err) {
-      console.error("Failed to delete user:", err);
-      setStatusMessage({ type: "error", text: "Failed to delete user." });
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const filteredMembers = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    if (!q) return members;
-    return members.filter(
-      (m) =>
-        m.name.toLowerCase().includes(q) ||
-        m.email.toLowerCase().includes(q) ||
-        (m.codeforcesHandle ?? "").toLowerCase().includes(q) ||
-        (m.leetcodeHandle ?? "").toLowerCase().includes(q) ||
-        String(m.id).includes(q)
-    );
-  }, [members, search]);
-
-  const columns: Column<AdminMember>[] = [
-    {
-      key: "id",
-      header: "ID",
-      className: "tabular-nums text-xs text-fg-muted",
-      render: (m) => `#${m.id}`,
-    },
-    {
-      key: "avatar",
-      header: "Avatar",
-      render: (m) => (
-        <div className="size-8 rounded-full border border-border bg-surface-2 overflow-hidden flex items-center justify-center">
-          {m.avatarUrl ? (
-            <Image src={m.avatarUrl} alt={m.name} width={32} height={32} className="size-full object-cover" />
-          ) : (
-            <Users className="size-4 text-fg-muted" />
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "name",
-      header: "Member",
-      render: (m) => (
-        <div>
-          <Link href={`/profile/${m.id}`} className="font-semibold text-foreground hover:underline hover:text-primary">
-            {m.name}
-          </Link>
-          <div className="tabular-nums text-xs text-fg-muted">{m.email}</div>
-        </div>
-      ),
-    },
-    {
-      key: "phoneNumber",
-      header: "Phone",
-      className: "tabular-nums text-xs",
-      render: (m) => m.phoneNumber || <span className="text-fg-subtle">--</span>,
-    },
-    {
-      key: "cf",
-      header: "Codeforces",
-      render: (m) => (
-        <div className="text-xs">
-          {m.codeforcesHandle ? (
-            <div>
-              <span className="font-medium">@{m.codeforcesHandle}</span>
-              <span className="ml-1.5 text-fg-muted">({m.rating ?? "—"})</span>
-            </div>
-          ) : (
-            <span className="text-fg-subtle">--</span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "leetcode",
-      header: "LeetCode",
-      render: (m) => (
-        <div className="text-xs">
-          {m.leetcodeHandle ? (
-            <div>
-              <span className="font-medium">@{m.leetcodeHandle}</span>
-              <span className="ml-1.5 text-fg-muted">({m.leetcodeRating ?? "—"})</span>
-            </div>
-          ) : (
-            <span className="text-fg-subtle">--</span>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "clubRole",
-      header: "Club Role",
-      render: (m) => (
-        <div className="flex items-center gap-2">
-          <ClubRoleBadge clubRole={m.clubRole} />
-          <select
-            value={m.clubRole || "STUDENT"}
-            disabled={actionLoadingId === m.id}
-            onChange={(e) => handleRoleChange(m.id, e.target.value as ClubRole)}
-            className="rounded-control border border-border bg-surface-2 px-2 py-1 text-xs text-foreground focus:border-primary focus:outline-none"
-          >
-            {ALL_CLUB_ROLES.map((role) => (
-              <option key={role} value={role}>
-                {CLUB_ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
-        </div>
-      ),
-    },
-    {
-      key: "academicYear",
-      header: "Year",
-      className: "text-xs",
-      render: (m) => (m.academicYear ? ACADEMIC_YEAR_LABELS[m.academicYear] : "--"),
-    },
-    {
-      key: "profileComplete",
-      header: "Profile",
-      render: (m) =>
-        m.profileComplete ? (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
-            <CheckCircle2 className="size-3.5" /> Complete
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 text-xs text-fg-subtle">
-            <AlertTriangle className="size-3.5" /> Incomplete
-          </span>
-        ),
-    },
-    {
-      key: "batchYear",
-      header: "Batch",
-      className: "text-xs",
-      render: (m) => m.batchYear ?? "--",
-    },
-    {
-      key: "role",
-      header: "Platform Role",
-      render: (m) => {
-        const isAdmin = m.role === "ROLE_ADMIN";
-        const isSelf = currentUser?.id === m.id;
-        return (
-          <button
-            onClick={() => handlePlatformRoleToggle(m.id, m.role || "ROLE_USER")}
-            disabled={actionLoadingId === m.id || isSelf}
-            title={isSelf ? "You cannot change your own platform role" : undefined}
-            className={`rounded-full border px-2.5 py-0.5 text-nano font-semibold transition-all ${
-              isAdmin
-                ? "border-bad/40 bg-bad/10 text-bad hover:bg-bad/20"
-                : "border-border bg-surface-2 text-fg-muted hover:border-primary/40 hover:text-foreground"
-            }`}
-          >
-            {isAdmin ? "Admin" : "User"}
-          </button>
-        );
+  const changeAccess = (member: AdminMember) => {
+    const giving = !isAdmin(member);
+    confirm({
+      title: giving ? `Give ${member.name} admin access?` : `Remove ${member.name}'s admin access?`,
+      description: giving
+        ? "They will be able to do everything you can here, including deleting accounts and changing who is an admin."
+        : "They keep their account and their post in the club, and lose this part of the site.",
+      confirmLabel: giving ? "Give access" : "Remove access",
+      danger: !giving,
+      failure: "Could not change their access.",
+      run: async () => {
+        const role = giving ? "ROLE_ADMIN" : "ROLE_USER";
+        await apiClient.put(`/api/users/${member.id}/role`, { role });
+        patch(member.id, { role });
+        toast.success(giving ? `${member.name} is now an admin.` : `${member.name} is no longer an admin.`);
       },
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      className: "text-right",
-      render: (m) => (
-        <button
-          onClick={() => handleDeleteUser(m.id, m.name)}
-          disabled={actionLoadingId === m.id || currentUser?.id === m.id}
-          title={currentUser?.id === m.id ? "You cannot delete your own account" : "Delete user"}
-          className="rounded-control p-1 text-fg-muted hover:bg-bad/10 hover:text-bad transition-colors"
-        >
-          <Trash2 className="size-4" />
-        </button>
-      ),
-    },
-  ];
+    });
+  };
+
+  const remove = (member: AdminMember) =>
+    confirm({
+      title: `Delete ${member.name}'s account?`,
+      description: `This removes ${member.email} and everything recorded for them. It cannot be undone.`,
+      confirmText: member.name,
+      confirmLabel: "Delete account",
+      failure: "Could not delete the account.",
+      run: async () => {
+        await apiClient.delete(`/api/users/${member.id}`);
+        setMembers((list) => list?.filter((m) => m.id !== member.id) ?? null);
+        toast.success(`${member.name}'s account was deleted.`);
+      },
+    });
+
+  const matching = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (members ?? [])
+      .filter(FILTERS[show])
+      .filter((m) => !q || String(m.id) === q || [m.name, m.email, m.codeforcesHandle, m.leetcodeHandle].some((v) => v?.toLowerCase().includes(q)))
+      .sort(SORTS[sort]);
+  }, [members, search, show, sort]);
+  const { shown, pager } = usePaging(matching, 25, `${search}|${show}|${sort}`);
+  const count = (key: Show) => members?.filter(FILTERS[key]).length;
 
   return (
-    <div className="space-y-4">
-      {statusMessage && (
-        <div
-          className={`flex items-center justify-between rounded-panel border p-3 text-xs ${
-            statusMessage.type === "success"
-              ? "border-ok/30 bg-ok/10 text-ok"
-              : "border-bad/30 bg-bad/10 text-bad"
-          }`}
-        >
-          <span>{statusMessage.text}</span>
-          <button onClick={() => setStatusMessage(null)}>
-            <XCircle className="size-4" />
-          </button>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-          <input
-            type="text"
-            placeholder="Search by ID, name, email, or handle..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-control border border-border bg-surface-2 py-2 pl-9 pr-4 text-xs text-foreground placeholder:text-fg-muted focus:border-primary focus:outline-none"
+    <>
+      <AdminHeader tab="members" />
+      <AdminBody>
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput value={search} onChange={setSearch} label="Name, email or handle" />
+          <Segmented
+            label="Which members"
+            value={show}
+            onChange={setShow}
+            options={[
+              { value: "all", label: "Everyone", count: count("all") },
+              { value: "committee", label: "Committee", count: count("committee") },
+              { value: "admins", label: "Admins", count: count("admins") },
+              { value: "incomplete", label: "Profile unfinished", count: count("incomplete") },
+            ]}
           />
+          <Select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="w-auto sm:ml-auto">
+            <option value="name">Name, A to Z</option>
+            <option value="newest">Newest first</option>
+            <option value="rating">Highest rated first</option>
+            <option value="post">By post</option>
+          </Select>
         </div>
-        <div className="text-xs text-fg-muted">
-          Showing {filteredMembers.length} of {members.length} members
-        </div>
-      </div>
 
-      <div className="hidden sm:block">
-        <DataTable columns={columns} data={filteredMembers} isLoading={loading} emptyMessage="No members found." />
-      </div>
-
-      <div className="block sm:hidden space-y-3">
-        {loading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-32 animate-pulse rounded-panel bg-surface-2" />
-          ))
-        ) : filteredMembers.length === 0 ? (
-          <div className="rounded-panel border border-border bg-surface p-6 text-center text-sm text-fg-muted">
-            No members found.
+        {error ? (
+          <Notice tone="error" title="The members could not be loaded">
+            {error}
+          </Notice>
+        ) : !members ? (
+          <div className="space-y-2">
+            {Array.from({ length: 8 }, (_, i) => (
+              <Skeleton key={i} className="h-16" />
+            ))}
           </div>
+        ) : matching.length === 0 ? (
+          <Notice title="Nobody matches">Try part of a name, an email, or a Codeforces handle.</Notice>
         ) : (
-          filteredMembers.map((m) => (
-            <div key={m.id} className="rounded-panel border border-border bg-surface p-4 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="size-10 shrink-0 rounded-full border border-border bg-surface-2 overflow-hidden flex items-center justify-center">
-                    {m.avatarUrl ? (
-                      <Image src={m.avatarUrl} alt={m.name} width={40} height={40} className="size-full object-cover" />
-                    ) : (
-                      <Users className="size-5 text-fg-muted" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-foreground line-clamp-1">{m.name}</div>
-                    <div className="tabular-nums text-xs text-fg-muted">#{m.id} {m.academicYear ? `• ${ACADEMIC_YEAR_LABELS[m.academicYear]}` : ""}</div>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <button onClick={() => handleDeleteUser(m.id, m.name)} disabled={actionLoadingId === m.id || currentUser?.id === m.id} title={currentUser?.id === m.id ? "You cannot delete your own account" : "Delete user"} className="p-1 text-fg-muted hover:text-bad transition-colors disabled:opacity-50">
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
-                  <div className="text-fg-subtle">Role</div>
-                  <div><ClubRoleBadge clubRole={m.clubRole} /></div>
-                </div>
-                <div className="rounded border border-border/50 bg-surface-2 p-2 space-y-1">
-                  <div className="text-fg-subtle">Platform</div>
-                  <div className="font-semibold">{m.role.replace("ROLE_", "")}</div>
-                </div>
-              </div>
+          <div className="rounded-panel border border-border bg-surface">
+            <div aria-hidden className={cn("hidden gap-4 border-b border-border px-4 py-2.5 text-meta font-semibold text-fg-muted lg:grid", COLUMNS)}>
+              <span>Member</span>
+              <span>Handles</span>
+              <span>Year</span>
+              <span>Post</span>
+              <span>Access</span>
             </div>
-          ))
+            <ul>
+              {shown.map((m) => (
+                <li
+                  key={m.id}
+                  className={cn(
+                    "relative grid gap-x-4 gap-y-3 border-hairline px-4 py-3.5 transition-colors not-first:border-t hover:bg-surface-2/60 lg:items-center lg:py-2.5",
+                    COLUMNS
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-3 pr-10 lg:pr-0">
+                    <Avatar src={m.avatarUrl} name={m.name} size={36} />
+                    <div className="min-w-0">
+                      <Link href={`/profile/${m.id}`} prefetch={false} className="block truncate text-sm font-semibold underline-offset-4 hover:underline">
+                        {m.name}
+                      </Link>
+                      <p className="truncate text-meta text-fg-muted">{m.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-wrap gap-x-4 text-meta lg:block">
+                    <Handle site="Codeforces" handle={m.codeforcesHandle} rating={m.rating} color={rankColor(ratingToRank(m.rating))} />
+                    <Handle site="LeetCode" handle={m.leetcodeHandle} rating={m.leetcodeRating} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta lg:block">
+                    <p>{m.academicYear ? ACADEMIC_YEAR_LABELS[m.academicYear] : <span className="text-warn">Year not set</span>}</p>
+                    <p className="text-fg-muted">
+                      {m.batchYear && `Batch ${m.batchYear}`}
+                      {!m.phoneNumber && <span className="text-warn">{m.batchYear && ", "}no phone</span>}
+                    </p>
+                  </div>
+                  <Select
+                    aria-label={`${m.name}'s post`}
+                    value={m.clubRole ?? "STUDENT"}
+                    disabled={savingId === m.id}
+                    onChange={(e) => changePost(m, e.target.value as ClubRole)}
+                    className={cn("h-9 text-meta", inCommittee(m) && "font-semibold")}
+                  >
+                    {ROLES.map((role) => (
+                      <option key={role} value={role}>
+                        {CLUB_ROLE_LABELS[role]}
+                      </option>
+                    ))}
+                  </Select>
+                  <div className={cn(!isAdmin(m) && "hidden lg:block")}>{isAdmin(m) && <Pill tone="primary">Admin</Pill>}</div>
+                  <div className="absolute top-3 right-2 lg:static">
+                    <RowMenu
+                      label={`More for ${m.name}`}
+                      actions={[
+                        { label: "See their profile", icon: UserRound, onSelect: () => router.push(`/profile/${m.id}`) },
+                        {
+                          label: isAdmin(m) ? "Remove admin access" : "Give admin access",
+                          icon: isAdmin(m) ? ShieldOff : ShieldCheck,
+                          disabled: m.id === me,
+                          onSelect: () => changeAccess(m),
+                        },
+                        { label: "Delete account", icon: Trash2, danger: true, disabled: m.id === me, onSelect: () => remove(m) },
+                      ]}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-      </div>
-    </div>
+        {pager}
+      </AdminBody>
+      {confirmDialog}
+    </>
+  );
+}
+
+function Handle({ site, handle, rating, color }: { site: string; handle: string | null; rating: number | null; color?: string }) {
+  if (!handle) return <p className="text-fg-subtle">No {site}</p>;
+  return (
+    <p className="truncate">
+      <span className="sr-only">{site}: </span>
+      <span className="font-medium">{handle}</span>
+      {rating !== null && (
+        <span className="ml-1.5 font-semibold tabular-nums" style={{ color }}>
+          {rating}
+        </span>
+      )}
+    </p>
   );
 }
