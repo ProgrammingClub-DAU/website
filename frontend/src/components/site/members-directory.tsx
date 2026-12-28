@@ -1,7 +1,7 @@
-import Link from "next/link";
 
 import { MemberLinks } from "@/components/site/member-links";
 import { Avatar } from "@/components/ui/avatar";
+import { ListLink } from "@/components/ui/list-link";
 import { getClubRoleLabel } from "@/lib/club-roles";
 import type { ClubRole, PublicMember } from "@/types/api";
 
@@ -27,9 +27,9 @@ export function MembersDirectory({ team }: { team: PublicMember[] }) {
               <Avatar src={member.avatarUrl} name={member.name} size={96} className="max-sm:!size-20" />
               <div className="min-w-0">
                 <h2 className="text-xl leading-tight font-bold">
-                  <Link href={`/profile/${member.id}`} className="underline-offset-4 hover:underline">
+                  <ListLink href={`/profile/${member.id}`} className="underline-offset-4 hover:underline">
                     {member.name}
-                  </Link>
+                  </ListLink>
                 </h2>
                 <p className="mt-0.5 text-sm text-fg-muted">{getClubRoleLabel(member.clubRole!)}</p>
                 <div className="mt-2">
@@ -94,9 +94,9 @@ export function PersonRow({
       <div className="min-w-0">
         <h3 className="text-body leading-snug font-bold">
           {href ? (
-            <Link href={href} className="underline-offset-4 hover:underline">
+            <ListLink href={href} className="underline-offset-4 hover:underline">
               {name}
-            </Link>
+            </ListLink>
           ) : (
             name
           )}

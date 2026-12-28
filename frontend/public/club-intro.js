@@ -56,20 +56,28 @@
       let seen=false;
       if(this.hasAttribute('once')){try{seen=sessionStorage.getItem(this.storageKey)==='1';}catch{}}
       if(this.hasAttribute('only')&&location.pathname!==this.getAttribute('only'))seen=true;
+      // On a slow connection the page can be up first. Covering it then would only interrupt.
+      const shown=performance.getEntriesByName('first-contentful-paint')[0];
+      if(this.hasAttribute('once')&&shown&&performance.now()-shown.startTime>700)seen=true;
       if(seen){this.finished=false;this.finish('already-seen');}else this.play();
     }
     get storageKey(){return this.getAttribute('storage-key')||'programming-club:intro:v2';}
     play(){
-      clearTimeout(this.timer);clearTimeout(this.exitTimer);this.finished=false;this.hidden=false;
+      clearTimeout(this.timer);clearTimeout(this.exitTimer);const again=this.scene.classList.contains('done');this.finished=false;this.hidden=false;
       this.scene.className='scene';
       if(this.hasAttribute('overlay')&&!this.target){
         const targetId=this.getAttribute('for');this.target=targetId?document.getElementById(targetId):null;
         if(this.target){this.oldInert=this.target.inert;this.target.inert=true;}
+        // The element can come before its target in the page, and run while that is still arriving.
+        else if(targetId&&document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{
+          const late=document.getElementById(targetId);
+          if(!this.finished&&late){this.target=late;this.oldInert=late.inert;late.inert=true;}
+        },{once:true,signal:this.abort.signal});
         this.oldFocus=document.activeElement;
         this.shadowRoot.querySelector('.skip')?.focus({preventScroll:true});
       }
       if(this.reduced.matches){this.finish('reduced-motion');return;}
-      void this.scene.offsetWidth;this.scene.classList.add('playing');
+      if(again)void this.scene.offsetWidth;this.scene.classList.add('playing');
       // `speed` plays the same film faster. The artwork is timed for 1.
       const speed=Number(this.getAttribute('speed'))||1;
       if(speed!==1)for(const a of this.shadowRoot.getAnimations?.()??[])a.playbackRate=speed;

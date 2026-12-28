@@ -1,9 +1,9 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import { ListLink } from "@/components/ui/list-link";
 import { cn } from "@/lib/utils";
 import type { MemberRefDto } from "@/types/api";
 
@@ -36,7 +36,7 @@ export function RankCell({ rank, tied = false, note }: { rank: number; tied?: bo
 export function MemberCell({ member }: { member: MemberRefDto }) {
   return (
     <th scope="row" className="sticky left-0 z-[1] bg-surface py-2.5 pr-4 pl-3 text-left font-normal max-sm:border-r max-sm:border-r-hairline">
-      <Link href={`/profile/${member.id}`} className="group flex w-max max-w-40 items-center gap-2.5 sm:max-w-64">
+      <ListLink href={`/profile/${member.id}`} className="group flex w-max max-w-40 items-center gap-2.5 sm:max-w-64">
         <Avatar src={member.avatarUrl} name={member.name} size={28} className="max-sm:hidden" />
         <span className="min-w-0">
           <span className="block truncate font-semibold underline-offset-4 group-hover:underline">{member.name}</span>
@@ -44,7 +44,7 @@ export function MemberCell({ member }: { member: MemberRefDto }) {
             <span className="block truncate text-xs text-fg-muted">{member.codeforcesHandle}</span>
           )}
         </span>
-      </Link>
+      </ListLink>
     </th>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, type PointerEvent } from "react";
 
+import { ListLink } from "@/components/ui/list-link";
 import { CF_RANKS, rankColor, ratingToRank } from "@/lib/cf-ranks";
 import { cn } from "@/lib/utils";
 
@@ -148,7 +148,7 @@ export function RatingChart({ lines }: { lines: RatingLine[] }) {
               const last = line.ratings[line.ratings.length - 1];
               return (
                 <li key={line.id} className="absolute inset-x-0 -translate-y-1/2 pl-2.5" style={{ top: labels.get(line.id) }}>
-                  <Link
+                  <ListLink
                     href={`/profile/${line.id}`}
                     onPointerEnter={() => setActiveId(line.id)}
                     onFocus={() => setActiveId(line.id)}
@@ -164,7 +164,7 @@ export function RatingChart({ lines }: { lines: RatingLine[] }) {
                     <span className="font-semibold tabular-nums" style={{ color: rankColor(ratingToRank(last)) }}>
                       {last}
                     </span>
-                  </Link>
+                  </ListLink>
                 </li>
               );
             })}

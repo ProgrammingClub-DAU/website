@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import {
@@ -12,6 +11,7 @@ import {
   RankCell,
   StandingsTable,
 } from "@/components/site/standings";
+import { ListLink } from "@/components/ui/list-link";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { ACADEMIC_YEAR_LABELS, type AcademicYear, type ClubContestDetailDto, type RanklistRowDto } from "@/types/api";
@@ -150,12 +150,12 @@ function Podium({ title, top }: { title: string; top: ShownRow[] }) {
           {top.map(({ row, rank, tied }) => (
             <li key={row.member.id} className="flex items-baseline gap-3 py-2 text-sm">
               <span className={cn("w-5 font-heading text-lead font-bold tabular-nums", rank === 1 && "text-medal")}>{rank}</span>
-              <Link
+              <ListLink
                 href={`/profile/${row.member.id}`}
                 className="min-w-0 flex-1 truncate font-semibold underline-offset-4 hover:underline"
               >
                 {row.member.name}
-              </Link>
+              </ListLink>
               <span className="shrink-0 text-fg-muted tabular-nums">
                 {tied && "tied, "}
                 {row.solvedCount} solved

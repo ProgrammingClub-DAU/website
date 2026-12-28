@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ArrowRightLeft, Search } from "lucide-react";
@@ -10,6 +9,7 @@ import { Podium } from "@/components/site/leaderboard/podium";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
+import { ListLink } from "@/components/ui/list-link";
 import { Notice, Skeleton } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { bannerArt } from "@/lib/banner-art";
@@ -83,6 +83,7 @@ const UNITS: Record<StatsMetric, string> = {
 };
 
 /** Rows shown before "Show more". */
+const FIRST_ROWS = 25;
 const PAGE_STEP = 50;
 /** Stats boards are fetched whole, so nobody past a page limit goes missing. */
 const STATS_FETCH_SIZE = 2000;
@@ -187,8 +188,8 @@ export default function LeaderboardDashboard({ initialEntries = [] }: { initialE
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const query = useDeferredValue(search.trim().toLowerCase());
-  const [shown, setShown] = useState({ key: boardKey, count: PAGE_STEP });
-  const count = shown.key === boardKey ? shown.count : PAGE_STEP;
+  const [shown, setShown] = useState({ key: boardKey, count: FIRST_ROWS });
+  const count = shown.key === boardKey ? shown.count : FIRST_ROWS;
 
   const rows = boards[boardKey];
   const failed = failedKey === boardKey;
@@ -405,13 +406,13 @@ function RankRow({
         <div className="flex items-center gap-3">
           <Avatar src={row.avatarUrl} name={row.name} size={isTop ? 44 : 36} />
           <div className="min-w-0">
-            <Link
+            <ListLink
               href={`/profile/${row.id}`}
               className="block truncate text-body font-semibold after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4 focus-visible:-outline-offset-2"
             >
               {row.name}
               {isMe && <span className="ml-2 text-meta font-semibold text-primary">{pinned ? "Your place" : "You"}</span>}
-            </Link>
+            </ListLink>
             {row.handle && <p className="truncate text-meta text-fg-muted">{row.handle}</p>}
           </div>
         </div>
@@ -434,9 +435,9 @@ function RankRow({
         <td className="hidden pr-3 sm:table-cell">
           {!isMe && (
             <Button asChild variant="ghost" size="icon-xs" className="relative z-10">
-              <Link href={`/compare?a=${currentUserId}&b=${row.id}`} aria-label={`Compare yourself with ${row.name}`} title="Compare with me">
+              <ListLink href={`/compare?a=${currentUserId}&b=${row.id}`} aria-label={`Compare yourself with ${row.name}`} title="Compare with me">
                 <ArrowRightLeft aria-hidden />
-              </Link>
+              </ListLink>
             </Button>
           )}
         </td>

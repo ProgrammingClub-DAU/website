@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Archivo, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -85,8 +84,10 @@ export default function RootLayout({
           </a>
           {/* The logo draws itself on the first visit to the home page in a session,
               in under three seconds. A press, a scroll or Escape skips it, and it
-              does not play with reduced motion. */}
-          <programming-club-intro overlay="" once="" only="/" speed="1.6" for="main" />
+              does not play with reduced motion or once the page has been on screen
+              for a moment. The script marks the element before React starts. */}
+          <script async src="/club-intro.js" />
+          <programming-club-intro overlay="" once="" only="/" speed="1.6" for="main" suppressHydrationWarning />
           <SiteChrome>
             <main id="main" className="flex-1 overflow-x-clip">
               {children}
@@ -95,8 +96,6 @@ export default function RootLayout({
           <CommandPalette />
           <SessionKeeper />
           <Toaster />
-          {/* Early, or the page would show before the intro that precedes it. */}
-          <Script src="/club-intro.js" strategy="beforeInteractive" />
         </ThemeProvider>
       </body>
     </html>

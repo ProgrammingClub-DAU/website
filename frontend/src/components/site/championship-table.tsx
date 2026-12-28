@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { matchesMember, MemberCell, MemberSearch, RankCell, StandingsTable } from "@/components/site/standings";
+import { ListLink } from "@/components/ui/list-link";
 import { cn } from "@/lib/utils";
 import type { ChampionshipDto } from "@/types/api";
 
@@ -29,13 +29,13 @@ export function ChampionshipTable({ data }: { data: ChampionshipDto }) {
             <th className="px-3 py-3 text-right font-medium">Best rank</th>
             {contests.map((contest) => (
               <th key={contest.clubContestId} className="px-3 py-3 text-right font-medium">
-                <Link
+                <ListLink
                   href={`/contests/${contest.clubContestId}`}
                   title={contest.contestName}
                   className="ml-auto block max-w-32 truncate underline-offset-4 hover:underline"
                 >
                   {contest.contestName}
-                </Link>
+                </ListLink>
               </th>
             ))}
           </tr>

@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Crown } from "lucide-react";
 
 import { Avatar } from "@/components/ui/avatar";
+import { ListLink } from "@/components/ui/list-link";
 import { bannerArt } from "@/lib/banner-art";
 import { RANK_BANNERS } from "@/lib/banner-config";
 import { cn } from "@/lib/utils";
@@ -110,12 +110,12 @@ function Place({ place, index, unit }: { place: PodiumPlace; index: number; unit
             <span className="rounded-full p-0.5" style={{ background: banner.colors.accent }}>
               <Avatar src={place.avatarUrl} name={place.name} size={first ? 64 : 52} />
             </span>
-            <Link
+            <ListLink
               href={`/profile/${place.id}`}
               className="mt-2.5 line-clamp-2 max-w-full text-meta leading-snug font-semibold break-words text-white after:absolute after:inset-0 after:rounded-panel hover:underline hover:underline-offset-4 sm:line-clamp-1 sm:text-body"
             >
               {place.name}
-            </Link>
+            </ListLink>
             {place.handle && <p className="hidden max-w-full truncate text-meta text-white/75 sm:block">{place.handle}</p>}
             <p className="mt-2 font-heading text-xl leading-none font-bold tabular-nums sm:text-3xl" style={{ color: banner.colors.text }}>
               <CountUp value={place.value} delay={delay} />

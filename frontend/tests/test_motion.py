@@ -33,11 +33,22 @@ def test_intro_can_be_skipped_and_respects_reduced_motion(open_page):
     assert open_page("/", still=True).evaluate(INTRO_HIDDEN)
 
 
+def test_intro_does_not_cover_a_page_that_is_already_up(open_page):
+    page = open_page("/about")
+    held = []
+    page.route("**/club-intro.js", held.append)
+    page.goto(page.url.replace("/about", "/"), wait_until="domcontentloaded")
+    page.wait_for_function("() => performance.getEntriesByName('first-contentful-paint').length")
+    page.wait_for_timeout(1000)
+    held[0].continue_()
+    page.wait_for_function("() => customElements.get('programming-club-intro')")
+    assert page.evaluate(INTRO_HIDDEN)
+
+
 def test_wordmark_rests_when_settled_and_draws_once_when_still(open_page):
     page = open_page("/", still=True)
     page.locator("main canvas").scroll_into_view_if_needed()
-    page.wait_for_timeout(400)
-    assert page.evaluate(INK) > 500, "nothing drawn with reduced motion"
+    page.wait_for_function(f"() => ({INK})() > 500", timeout=5000)
 
     page = open_page("/")
     page.wait_for_function(INTRO_HIDDEN, timeout=5000)
