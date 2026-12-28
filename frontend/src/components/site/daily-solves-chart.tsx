@@ -22,7 +22,7 @@ export function DailySolvesChart({ daily }: { daily: DailySolves[] }) {
       <div className="relative h-40 border-b border-border" aria-hidden>
         <span className="absolute top-0 left-0 text-xs text-fg-subtle tabular-nums">{max}</span>
         <div className="absolute inset-x-0 top-2 border-t border-dashed border-hairline" style={{ left: "1.75rem" }} />
-        <div className="absolute inset-x-0 top-2 bottom-0 flex items-end gap-px pl-7 sm:gap-1">
+        <div className="chart-rise absolute inset-x-0 top-2 bottom-0 flex items-end gap-px pl-7 sm:gap-1">
           {daily.map((d, i) => (
             <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end rounded-t-sm hover:bg-surface-2">
               {(d.leetcode ?? 0) > 0 && (

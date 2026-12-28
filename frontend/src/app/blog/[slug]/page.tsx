@@ -7,9 +7,11 @@ import { notFound } from "next/navigation";
 import { CommentThread } from "@/components/site/comment-thread";
 import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { MarkdownRenderer } from "@/components/site/markdown-renderer";
+import { PostOutline } from "@/components/site/post-outline";
 import { PageHeader, Section } from "@/components/site/primitives";
 import { Pill } from "@/components/ui/pill";
 import { parseTags, plainText, withoutTitle } from "@/lib/blog";
+import { ruleOf } from "@/lib/automaton";
 import { getPublicPost } from "@/lib/public-data";
 import { formatServerTimestamp } from "@/lib/utils";
 
@@ -31,7 +33,9 @@ export default async function PostPage({ params }: PostPageProps) {
   return (
     <article>
       <PageHeader
-        className="max-w-3xl"
+        // Each post has a cellular automaton of its own, here and on the list of posts.
+        algorithm="rule30"
+        rule={ruleOf(post.slug)}
         back={{ href: "/blog", label: "Blog" }}
         title={post.title}
         description={
@@ -56,9 +60,17 @@ export default async function PostPage({ params }: PostPageProps) {
           <CopyLinkButton />
         </div>
       </PageHeader>
-      <Section className="max-w-3xl">
-        <MarkdownRenderer content={withoutTitle(post.content, post.title)} />
-        <CommentThread postId={post.id} />
+      <Section className="grid gap-x-16 lg:grid-cols-[minmax(0,46rem)_minmax(12rem,17rem)] lg:justify-between">
+        <div className="min-w-0">
+          <div id="post" className="reading">
+            <div aria-hidden className="reading-progress fixed inset-x-0 top-16 z-40 h-0.5 bg-medal" />
+            <MarkdownRenderer content={withoutTitle(post.content, post.title)} />
+          </div>
+          <CommentThread postId={post.id} />
+        </div>
+        <aside className="max-lg:hidden">
+          <PostOutline of="post" />
+        </aside>
       </Section>
     </article>
   );

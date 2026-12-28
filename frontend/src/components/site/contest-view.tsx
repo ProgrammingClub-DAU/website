@@ -50,6 +50,7 @@ export function ContestView({
   return (
     <>
       <PageHeader
+        algorithm="sieve"
         back={{ href: "/contests", label: "Contests" }}
         title={contest.name}
         description={

@@ -6,6 +6,8 @@
  * what runs.
  */
 
+import { nextLine } from "@/lib/automaton";
+
 /** How a cell is painted. 0 is empty; the rest index the field's palette. */
 export type Shade = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 export const FAINT = 1;
@@ -21,8 +23,34 @@ export interface Algorithm {
   name: string;
   /** Steps in one frame, for a grid of this many cells. */
   pace: (cells: number, cols: number) => number;
-  /** Writes shades into `grid`, yielding after each step. Ends when it is done. */
-  run: (grid: Grid, cols: number, rows: number) => Generator<void>;
+  /**
+   * Writes shades into `grid`, yielding after each step. Ends when it is done.
+   * `touched` collects the cells the pointer goes over; an algorithm that can do
+   * something with them takes them out.
+   */
+  run: (grid: Grid, cols: number, rows: number, touched: Set<number>) => Generator<void>;
+}
+
+/** An elementary cellular automaton from one live cell, scrolling once it is full. */
+export function automaton(rule: number): Algorithm {
+  return {
+    name: `Rule ${rule}`,
+    pace: () => 0.5,
+    run: function* (grid, cols, rows) {
+      let line = new Uint8Array(cols);
+      line[Math.floor(cols * 0.62)] = 1;
+      for (let step = 0; step < rows * 9; step++) {
+        const row = Math.min(step, rows - 1);
+        if (step >= rows) grid.copyWithin(0, cols);
+        for (let x = 0; x < cols; x++) {
+          if (row > 0 && grid[(row - 1) * cols + x] === GOLD) grid[(row - 1) * cols + x] = BLUE;
+          grid[row * cols + x] = line[x] ? GOLD : 0;
+        }
+        line = nextLine(line, rule);
+        yield;
+      }
+    },
+  };
 }
 
 const random = (n: number) => Math.floor(Math.random() * n);
@@ -230,11 +258,14 @@ export const ALGORITHMS = {
   life: {
     name: "Conway's Game of Life",
     pace: () => 0.45,
-    run: function* (grid, cols, rows) {
+    run: function* (grid, cols, rows, touched) {
       let alive = new Uint8Array(cols * rows).map(() => (Math.random() < 0.3 ? 1 : 0));
       const age = new Uint8Array(cols * rows);
       for (let generation = 0; generation < 260; generation++) {
         const next = new Uint8Array(cols * rows);
+        // The pointer leaves life behind it.
+        for (const cell of touched) for (const near of [cell, cell + 1, cell + cols]) if (near < alive.length) alive[near] = 1;
+        touched.clear();
         for (let y = 0; y < rows; y++) {
           for (let x = 0; x < cols; x++) {
             let around = 0;
@@ -253,25 +284,7 @@ export const ALGORITHMS = {
     },
   },
 
-  rule30: {
-    name: "Rule 30",
-    pace: () => 0.5,
-    run: function* (grid, cols, rows) {
-      let line = new Uint8Array(cols);
-      line[Math.floor(cols * 0.62)] = 1;
-      for (let step = 0; step < rows * 9; step++) {
-        const row = Math.min(step, rows - 1);
-        if (step >= rows) grid.copyWithin(0, cols);
-        for (let x = 0; x < cols; x++) grid[row * cols + x] = line[x] ? BLUE : 0;
-        if (row > 0) for (let x = 0; x < cols; x++) if (grid[(row - 1) * cols + x] === GOLD) grid[(row - 1) * cols + x] = BLUE;
-        for (let x = 0; x < cols; x++) if (line[x]) grid[row * cols + x] = GOLD;
-        const next = new Uint8Array(cols);
-        for (let x = 0; x < cols; x++) next[x] = (line[x - 1] ?? 0) ^ (line[x] | (line[x + 1] ?? 0));
-        line = next;
-        yield;
-      }
-    },
-  },
+  rule30: automaton(30),
 
   percolation: {
     name: "Union-find",
@@ -332,7 +345,9 @@ export const ALGORITHMS = {
     run: function* (grid, cols, rows) {
       // Drawn on the even cells, so that the turns of the curve stay apart.
       const side = 2 ** Math.floor(Math.log2((rows + 1) / 2));
-      const tiles = Math.max(1, Math.floor((cols + 1) / (side * 2)));
+      const tiles = Math.max(1, Math.floor((cols * 0.7) / (side * 2)));
+      // Against the right edge, clear of the words on the left.
+      const left = Math.max(0, cols - tiles * side * 2 + 1);
       const top = (rows - side * 2 + 1) >> 1;
       let last: [number, number] | null = null;
       for (let d = 0; d < side * side * tiles; d++) {
@@ -352,7 +367,7 @@ export const ALGORITHMS = {
         }
         // The curve always leaves along the bottom, ready for the next tile.
         const at: [number, number] = [
-          (Math.floor(d / (side * side)) * side + x) * 2,
+          left + (Math.floor(d / (side * side)) * side + x) * 2,
           top + (Math.log2(side) % 2 === 0 ? y : side - 1 - y) * 2,
         ];
         const color = RANK + Math.min(4, Math.floor((d / (side * side * tiles)) * 5));

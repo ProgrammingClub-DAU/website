@@ -97,3 +97,59 @@ def test_sign_in_background_moves_slowly_and_stops_when_still(open_page):
     page.wait_for_timeout(800)
     assert page.evaluate("() => window.__frames") < 5
     assert page.evaluate(INK) > 100
+
+
+def test_a_click_on_a_link_shows_at_once_that_the_page_is_coming(open_page):
+    for still in (False, True):
+        page = open_page("/about", still=still)
+        page.wait_for_load_state("networkidle")
+        held = []
+        waiting = [True]
+        page.route(lambda url: "/events" in url and "_rsc" in url,
+                   lambda route: held.append(route) if waiting[0] else route.continue_())
+        page.get_by_role("navigation").get_by_role("link", name="Events", exact=True).first.click()
+        page.wait_for_selector(".nav-progress[data-state=running]", state="attached", timeout=1000)
+        page.wait_for_timeout(300)
+        assert held, "the page was not asked for"
+        waiting[0] = False
+        for route in held:
+            route.continue_()
+        page.wait_for_url("**/events")
+        page.wait_for_selector(".nav-progress", state="detached", timeout=5000)
+        # Going back to a page that is still at hand leaves no bar behind either.
+        page.go_back()
+        page.wait_for_url("**/about")
+        page.wait_for_timeout(800)
+        assert page.locator(".nav-progress").count() == 0
+
+
+def test_header_answers_the_pointer(open_page):
+    page = open_page("/compare")
+    canvas = page.locator("main header canvas")
+    gold = """(c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 240 && d[i + 1] > 180 && d[i + 2] < 120 && d[i + 3] > 60) n++;
+      return n;
+    }"""
+    box = canvas.bounding_box()
+    page.wait_for_timeout(500)
+    before = canvas.evaluate(gold)
+    page.mouse.move(box["x"] + 300, box["y"] + 40)
+    page.mouse.move(box["x"] + 600, box["y"] + 90, steps=30)
+    page.wait_for_timeout(120)
+    assert canvas.evaluate(gold) > before + 200, "nothing lit up under the pointer"
+
+
+def test_a_post_has_an_outline_that_follows_the_reader(open_page):
+    page = open_page("/blog", still=True)
+    page.locator("main li h2 a").first.click()
+    outline = page.get_by_role("navigation", name="In this post")
+    links = outline.get_by_role("link")
+    links.first.wait_for()
+    links.nth(2).click()
+    page.wait_for_function("() => location.hash.startsWith('#h-')")
+    page.wait_for_function("(text) => document.querySelector('[aria-current=location]')?.innerText === text",
+                           arg=links.nth(2).inner_text())
+    # Lines short enough to read, on a wide screen too.
+    assert page.locator("#post p").first.evaluate("(p) => p.getBoundingClientRect().width") < 760

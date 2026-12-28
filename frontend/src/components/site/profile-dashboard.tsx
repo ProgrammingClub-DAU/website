@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRightLeft, Pencil, RefreshCw } from "lucide-react";
 
+import { CountUp } from "@/components/effects/count-up";
+import { Decode } from "@/components/effects/decode";
 import { CpGroupBadge } from "@/components/site/cp-group-badge";
 import { BannerGraphic } from "@/components/site/leaderboard/banner-graphic";
 import { Section } from "@/components/site/primitives";
 import { ProfileActivity } from "@/components/site/profile-activity";
 import { ProfileLinks } from "@/components/site/profile-links-card";
 import { ProfileSetupNotice, setupIssues } from "@/components/site/profile-setup-notice";
+import { RankProgress } from "@/components/site/rank-progress";
 import { RatingGraph } from "@/components/site/rating-graph";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -172,15 +175,16 @@ function ProfileView({
         </div>
 
         <div className="flex flex-col gap-x-6 gap-y-4 px-1 sm:flex-row sm:items-start sm:px-6">
-          <Avatar
-            src={profile.avatarUrl || cfInfo?.titlePhoto}
-            name={profile.name}
-            size={112}
-            className="relative -mt-12 ring-4 ring-background"
-          />
+          {/* A ring in their rank's colour. */}
+          <span
+            className="relative -mt-14 w-fit rounded-full bg-background p-[3px] ring-4 ring-background"
+            style={{ background: rating && rank ? rankColor(rank.key) : undefined }}
+          >
+            <Avatar src={profile.avatarUrl || cfInfo?.titlePhoto} name={profile.name} size={116} className="ring-3 ring-background ring-inset" />
+          </span>
           <div className="min-w-0 flex-1 sm:pt-4">
             <h1 className="font-heading text-[clamp(1.75rem,4vw,2.5rem)] leading-tight font-medium tracking-[-0.02em] text-balance">
-              {profile.name}
+              <Decode text={profile.name} />
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {profile.clubRole && <ClubRoleBadge clubRole={profile.clubRole} />}
@@ -239,15 +243,16 @@ function ProfileView({
         <aside className="space-y-10 max-lg:order-first">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
             <Fact label="Codeforces">
-              <span style={{ color: rating && rank ? rankColor(rank.key) : undefined }}>{rating || "Unrated"}</span>
+              <span style={{ color: rating && rank ? rankColor(rank.key) : undefined }}>{rating ? <CountUp value={rating} /> : "Unrated"}</span>
               {rating ? (
                 <span className="block text-meta font-normal text-fg-muted">
                   {rank?.name}, best {maxRating}
                 </span>
               ) : null}
             </Fact>
-            <Fact label="LeetCode">{profile.leetcodeRating || "Unrated"}</Fact>
+            <Fact label="LeetCode">{profile.leetcodeRating ? <CountUp value={profile.leetcodeRating} /> : "Unrated"}</Fact>
           </dl>
+          {rating ? <RankProgress rating={rating} /> : null}
 
           <SolveStats userId={userId} isOwner={isOwner} />
 

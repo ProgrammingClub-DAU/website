@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 
+import { pixelBurst } from "@/components/effects/pixel-burst";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/notice";
@@ -21,6 +22,7 @@ export function RegistrationButton({ eventId }: { eventId: number }) {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -39,6 +41,7 @@ export function RegistrationButton({ eventId }: { eventId: number }) {
     setBusy(true);
     try {
       setStatus(await eventsService.registerForEvent(eventId));
+      pixelBurst(row.current, 70);
       toast.success("You are on the list. See you there.");
     } catch (err) {
       toast.error(apiErrorMessage(err, "Could not RSVP. It may be full or closed."));
@@ -76,7 +79,7 @@ export function RegistrationButton({ eventId }: { eventId: number }) {
   const taken = status.capacity != null ? `${status.count} of ${status.capacity} places taken` : `${status.count} going`;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div ref={row} className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {status.registered ? (
         <>
           <span className="inline-flex items-center gap-2 text-body font-semibold text-ok">

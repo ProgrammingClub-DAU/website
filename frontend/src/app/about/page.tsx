@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Spotlight } from "@/components/effects/spotlight";
 import { HallOfFameTeaser } from "@/components/site/hall-of-fame-teaser";
 import { JoinCta } from "@/components/site/join-cta";
 import { PlatformMark } from "@/components/site/platform-mark";
@@ -51,22 +52,24 @@ export default function AboutPage() {
       />
 
       <Section className="pb-18">
-        <dl className="grid gap-x-14 gap-y-8 rounded-panel bg-surface-2 p-6 sm:p-9 md:grid-cols-2">
-          <div>
-            <dt className="text-lead font-bold">Mission</dt>
-            <dd className="mt-2 text-body text-pretty">
-              Make competitive programming approachable at DAU: a clear path from a first contest submission to a
-              regional-level team.
-            </dd>
-          </div>
-          <div>
-            <dt className="text-lead font-bold">Vision</dt>
-            <dd className="mt-2 text-body text-pretty">
-              A campus where every batch has strong solvers who teach the next one, and where results carry over year to
-              year instead of restarting.
-            </dd>
-          </div>
-        </dl>
+        <Spotlight className="rounded-panel border border-border bg-surface p-6 sm:p-9">
+          <dl className="grid gap-x-14 gap-y-8 md:grid-cols-2">
+            <div>
+              <dt className="text-lead font-bold">Mission</dt>
+              <dd className="mt-2 text-body text-pretty">
+                Make competitive programming approachable at DAU: a clear path from a first contest submission to a
+                regional-level team.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-lead font-bold">Vision</dt>
+              <dd className="mt-2 text-body text-pretty">
+                A campus where every batch has strong solvers who teach the next one, and where results carry over year to
+                year instead of restarting.
+              </dd>
+            </div>
+          </dl>
+        </Spotlight>
       </Section>
 
       <Section className="reveal grid gap-x-14 gap-y-6 pb-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">

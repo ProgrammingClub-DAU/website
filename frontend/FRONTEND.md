@@ -68,9 +68,16 @@ tailwind-merge takes it for a colour and drops the real one.
 - the club's skyline on the home page: one tower of pixels for each rated member, in
   their rank colour, under an aurora (`home/club-skyline.tsx`)
 - an algorithm running behind the header of every section, named in its corner. They are
-  real implementations (`lib/algorithms.ts`); pass `algorithm` to `PageHeader`
+  real implementations (`lib/algorithms.ts`); pass `algorithm` to `PageHeader`. Cells
+  light up under the pointer, and a click on the header starts it over
+- a cellular automaton for each blog post, grown from its address: its cover on the list
+  and what runs behind its title (`lib/automaton.ts`, `effects/automaton-art.tsx`)
+- pixels along the top edge from a click on a link until its page is up
+  (`effects/nav-progress.tsx`). Pages are made per request, so this is what tells people
+  their click was noticed
 - the dot-matrix countdown to the next round
-- the rank ladder on the home page and the podium on the leaderboard
+- the rank ladder on the home page, and the podium for the leaderboard, contests, seasons
+  and event winners
 - members' banners behind their leaderboard rows (`lib/banner-art.ts`)
 - the pixel field behind sign-in and the dotted wordmark
 - the Hall of Fame polaroids and the events timeline that draws as you scroll

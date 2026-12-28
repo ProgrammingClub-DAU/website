@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 
 import type { Match } from "@/components/compete/types";
+import { pixelBurst } from "@/components/effects/pixel-burst";
 import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { PageHeader, Section } from "@/components/site/primitives";
 import { SignInNotice } from "@/components/site/sign-in-notice";
@@ -59,7 +60,7 @@ function MatchView({ id }: { id: string }) {
   if (match) return <Board match={match} onChange={setMatch} />;
   return (
     <>
-      <PageHeader title={`Match ${id}`} back={{ href: "/compete", label: "CP Bingo" }} />
+      <PageHeader algorithm="knight" title={`Match ${id}`} back={{ href: "/compete", label: "CP Bingo" }} />
       <Section>
         {missing ? (
           <Notice
@@ -124,9 +125,20 @@ function Board({ match, onChange }: { match: Match; onChange: (match: Match) => 
     );
   }, [phase, wonBy]);
 
+  // A square that is taken while watching goes off in pixels.
+  const squares = useRef<HTMLUListElement>(null);
+  const seen = useRef(owners);
+  useEffect(() => {
+    for (const position of owners.keys()) {
+      if (!seen.current.has(position)) pixelBurst(squares.current?.querySelector(`[data-square="${position}"]`) ?? null);
+    }
+    seen.current = owners;
+  }, [owners]);
+
   return (
     <>
       <PageHeader
+        algorithm="knight"
         back={{ href: "/compete", label: "CP Bingo" }}
         title={
           phase === "waiting" ? (
@@ -174,11 +186,11 @@ function Board({ match, onChange }: { match: Match; onChange: (match: Match) => 
               ))}
             </div>
           ) : (
-            <ul className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${match.gridSize}, minmax(0, 1fr))` }}>
+            <ul ref={squares} className="grid gap-1.5 sm:gap-2" style={{ gridTemplateColumns: `repeat(${match.gridSize}, minmax(0, 1fr))` }}>
               {board.map((problem) => {
                 const owner = owners.get(problem.position);
                 return (
-                  <li key={problem.position}>
+                  <li key={problem.position} data-square={problem.position}>
                     <a
                       href={problem.link}
                       target="_blank"

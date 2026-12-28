@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
+import { AutomatonArt } from "@/components/effects/automaton-art";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
@@ -96,21 +97,26 @@ export function BlogList({ posts }: { posts: PostSummary[] }) {
       ) : (
         <ul className="mt-8 border-t border-hairline">
           {shown.map((post) => (
-            <li key={post.id} className="grid gap-x-10 gap-y-2 border-b border-hairline py-7 md:grid-cols-[11rem_minmax(0,1fr)]">
-              <p className="text-sm text-fg-muted">
-                <span className="block font-semibold text-foreground">{post.authorName}</span>
-                {formatServerTimestamp(post.date, { day: "numeric", month: "short", year: "numeric" })}
-              </p>
+            <li
+              key={post.id}
+              className="group relative grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-5 border-b border-hairline py-7 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-9"
+            >
+              <AutomatonArt
+                seed={post.slug}
+                className="h-[4.5rem] w-full rounded-control border border-hairline transition-colors group-hover:border-hairline-strong sm:h-full sm:min-h-32 sm:rounded-panel"
+              />
               <div className="max-w-[72ch] min-w-0">
                 <h2 className="text-xl leading-snug font-bold text-balance">
-                  <Link href={`/blog/${post.slug}`} className="underline-offset-4 hover:underline">
+                  <Link href={`/blog/${post.slug}`} className="underline-offset-4 group-hover:underline after:absolute after:inset-0">
                     {post.title}
                   </Link>
                 </h2>
-                <p className="mt-1.5 text-body text-fg-muted text-pretty">
+                <p className="mt-1.5 line-clamp-2 text-body text-fg-muted text-pretty sm:line-clamp-none">
                   {post.text.length > EXCERPT ? `${post.text.slice(0, EXCERPT).replace(/\s+\S*$/, "")}…` : post.text}
                 </p>
                 <p className="mt-2.5 text-meta text-fg-muted">
+                  <span className="font-semibold text-foreground">{post.authorName}</span>,{" "}
+                  {formatServerTimestamp(post.date, { day: "numeric", month: "short", year: "numeric" })}.{" "}
                   {post.readMinutes} min read
                   {post.commentCount > 0 && `, ${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`}
                   {post.tags.length > 0 && <span className="ml-4">{post.tags.join(", ")}</span>}

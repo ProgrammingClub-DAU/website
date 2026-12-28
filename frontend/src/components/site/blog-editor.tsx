@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useEffect, useState } from "react";
 
 import { PageHeader, Section } from "@/components/site/primitives";
+import { pixelBurst } from "@/components/effects/pixel-burst";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field } from "@/components/ui/field";
@@ -99,6 +100,7 @@ export function BlogEditor({ post }: { post?: BlogEditDto }) {
       } else {
         id = await saveDraft();
         if (action === "submit") await blogService.submit(id);
+        if (action === "submit") pixelBurst(document.activeElement, 70);
         toast.success(action === "submit" ? "Sent for review. An admin will publish it or reply." : "Draft saved.");
       }
       setLeft(true);
