@@ -139,12 +139,12 @@ export function MatchCreationForm({ ownHandle }: { ownHandle: string | null }) {
   return (
     <form onSubmit={submit} className="grid gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <section>
-        <h2 className="mb-4 font-heading text-xl font-bold">Teams</h2>
+        <h2 className="mb-4 font-heading text-xl font-medium">Teams</h2>
         <TeamsForm teams={teams} onChange={setTeams} />
       </section>
 
       <section>
-        <h2 className="mb-4 font-heading text-xl font-bold">Board</h2>
+        <h2 className="mb-4 font-heading text-xl font-medium">Board</h2>
         <div className="space-y-5">
           <div>
             <p className="mb-1.5 text-sm font-medium">Size</p>

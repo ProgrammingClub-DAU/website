@@ -56,6 +56,7 @@ export default function PracticePage() {
   return (
     <>
       <PageHeader
+        algorithm="bfs"
         title="Practice"
         description="Problems picked from your own Codeforces history: in the topics you are weakest at, at a difficulty you can just about manage. A new mix every day."
       />
@@ -67,10 +68,10 @@ export default function PracticePage() {
 function SignedOut() {
   return (
     <Section>
-      <ol className="grid gap-x-10 gap-y-8 border-t border-hairline pt-8 md:grid-cols-3">
+      <ol className="grid gap-x-10 gap-y-8 md:grid-cols-3">
         {HOW_IT_WORKS.map((step, i) => (
           <li key={step.title}>
-            <span className="font-heading text-2xl font-bold text-primary">{i + 1}</span>
+            <span className="font-heading text-2xl font-medium text-primary">{i + 1}</span>
             <h2 className="mt-1 text-lead leading-snug font-bold">{step.title}</h2>
             <p className="mt-1.5 text-body text-fg-muted text-pretty">{step.body}</p>
           </li>
@@ -256,7 +257,7 @@ function MyPractice({ userId }: { userId: number }) {
 function Heading({ title, description }: { title: string; description?: string }) {
   return (
     <div className="mb-5">
-      <h2 className="font-heading text-2xl font-bold tracking-[-0.015em]">{title}</h2>
+      <h2 className="font-heading text-2xl font-medium tracking-[-0.015em]">{title}</h2>
       {description && <p className="mt-1 text-body text-fg-muted text-pretty">{description}</p>}
     </div>
   );
@@ -270,7 +271,7 @@ function Level({ picks, topics }: { picks: PracticeSuggestionsResponseDto; topic
     <div className="grid gap-x-12 gap-y-5 rounded-panel bg-surface-2 p-6 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
       <p>
         <span className="block text-sm text-fg-muted">Your level</span>
-        <span className="font-heading text-5xl leading-none font-bold tabular-nums">{picks.overallLevel ?? "–"}</span>
+        <span className="font-heading text-5xl leading-none font-medium tabular-nums">{picks.overallLevel ?? "–"}</span>
         <span className="mt-1.5 block text-meta text-fg-muted">on the Codeforces scale</span>
       </p>
       {picks.weakTags.length > 0 ? (

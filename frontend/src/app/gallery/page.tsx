@@ -58,7 +58,7 @@ export default async function GalleryPage() {
 
   return (
     <>
-      <PageHeader title="Gallery" description="Photos from club events and results.">
+      <PageHeader algorithm="flood" title="Gallery" description="Photos from club events and results.">
         <GalleryTabs active="events" />
       </PageHeader>
 
@@ -74,7 +74,7 @@ export default async function GalleryPage() {
             {albums.map((album) => (
               <section key={album.key} aria-labelledby={album.key}>
                 <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <h2 id={album.key} className="font-heading text-xl font-bold tracking-[-0.01em]">
+                  <h2 id={album.key} className="font-heading text-xl font-medium tracking-[-0.01em]">
                     <Link href={album.href} className="underline-offset-4 hover:underline">
                       {album.title}
                     </Link>

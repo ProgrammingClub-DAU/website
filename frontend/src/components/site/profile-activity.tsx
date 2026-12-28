@@ -51,7 +51,7 @@ export function ProfileActivity({ userId, isOwner }: { userId: string; isOwner: 
         <section>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="font-heading text-xl font-bold tracking-[-0.01em]">Last 30 days</h2>
+              <h2 className="font-heading text-xl font-medium tracking-[-0.01em]">Last 30 days</h2>
               <p className="mt-1 text-sm text-fg-muted tabular-nums">
                 {cf + lc === 0
                   ? "Nothing solved in this time."
@@ -70,7 +70,7 @@ export function ProfileActivity({ userId, isOwner }: { userId: string; isOwner: 
 
       {activity && activity.recentSolves.length > 0 && (
         <section>
-          <h2 className="mb-4 font-heading text-xl font-bold tracking-[-0.01em]">Recent Codeforces solves</h2>
+          <h2 className="mb-4 font-heading text-xl font-medium tracking-[-0.01em]">Recent Codeforces solves</h2>
           <RecentSolvesList solves={activity.recentSolves} columns={2} />
         </section>
       )}

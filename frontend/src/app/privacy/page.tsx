@@ -35,7 +35,7 @@ export default function PrivacyPage() {
       />
 
       <Section>
-        <div className="max-w-[68ch] space-y-10 text-base leading-7 text-fg-muted [&_h2]:font-heading [&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-[-0.01em] [&_h2]:text-foreground [&_li]:pl-1 [&_strong]:text-foreground [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+        <div className="max-w-[68ch] space-y-10 text-base leading-7 text-fg-muted [&_h2]:font-heading [&_h2]:text-xl [&_h2]:font-medium [&_h2]:tracking-[-0.01em] [&_h2]:text-foreground [&_li]:pl-1 [&_strong]:text-foreground [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
           <div>
             <h2>What we collect</h2>
             <p className="mt-3">

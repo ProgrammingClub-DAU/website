@@ -400,7 +400,7 @@ function RankRow({
       style={art ? ({ "--accent": row.banner?.colors.accent, "--art": art } as CSSProperties) : undefined}
     >
       <td className="relative py-2.5 pl-3 text-center tabular-nums sm:pl-4">
-        <span className={isTop ? "font-heading text-2xl font-bold" : "text-body font-medium text-fg-muted"}>{row.rank}</span>
+        <span className={isTop ? "font-heading text-2xl font-medium" : "text-body font-medium text-fg-muted"}>{row.rank}</span>
       </td>
       <td className="max-w-0 px-2 py-2.5">
         <div className="flex items-center gap-3">

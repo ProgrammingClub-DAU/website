@@ -1,9 +1,11 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 
 import { BingoExample } from "@/components/compete/bingo-example";
 import { PixelWordmark } from "@/components/effects/pixel-wordmark";
+import { ClubSkyline } from "@/components/home/club-skyline";
 import { RankLadder } from "@/components/home/rank-ladder";
-import { RatingChart } from "@/components/home/rating-chart";
+import { ContestCountdown } from "@/components/site/contest-countdown";
 import { HallOfFameTeaser } from "@/components/site/hall-of-fame-teaser";
 import { JoinCta } from "@/components/site/join-cta";
 import { Section, SectionHeader, TextLink } from "@/components/site/primitives";
@@ -22,9 +24,16 @@ import { platformName } from "@/lib/platform-names";
 import { formatServerTimestamp, serverDate } from "@/lib/utils";
 import type { CalendarItemDto } from "@/types/api";
 
-/** How many members the opening chart draws. More, and the lines stop being readable. */
-const CHART_LINES = 8;
+/** Fewer rated members than this would be a few lonely towers. */
+const SKYLINE_MIN = 12;
 const UPCOMING = 5;
+const HEADLINE = "A home for problem solvers at DAU";
+/** The aurora's bands, in the Codeforces rank colours. */
+const AURORA = [
+  "radial-gradient(38% 30% at 74% 30%, color-mix(in srgb, var(--cf-expert) 34%, transparent), transparent)",
+  "radial-gradient(34% 26% at 52% 18%, color-mix(in srgb, var(--cf-specialist) 22%, transparent), transparent)",
+  "radial-gradient(30% 24% at 88% 14%, color-mix(in srgb, var(--cf-candidate) 26%, transparent), transparent)",
+];
 
 // Regenerated in the background at most every five minutes, so a visit never
 // waits on the backend.
@@ -45,10 +54,7 @@ export default async function HomePage() {
   ]);
 
   const members = valueOf(leaderboard) ?? [];
-  const lines = members
-    .filter((m) => (m.contestHistory?.length ?? 0) >= 3)
-    .slice(0, CHART_LINES)
-    .map((m) => ({ id: m.id, name: m.name, ratings: m.contestHistory ?? [] }));
+  const skyline = members.flatMap((m) => (m.rating ? [{ id: m.id, name: m.name, rating: m.rating }] : []));
 
   const now = new Date();
   const upcoming = (valueOf(calendar) ?? []).filter((item) => serverDate(item.endsAt) > now);
@@ -67,32 +73,54 @@ export default async function HomePage() {
 
   return (
     <>
-      <Section className="pt-10 md:pt-16">
-        <div className="grid items-center gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div>
-            <h1 className="font-heading text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[0.98] font-bold tracking-[-0.025em] text-balance">
-              A home for problem solvers at DAU
-            </h1>
-            <p className="mt-5 max-w-[46ch] text-lead text-fg-muted text-pretty">
-              Club contests, practice picked for your level, and a leaderboard
-              {members.length > 0 ? ` of ${members.length} members` : ""} synced from Codeforces and LeetCode. Any
-              batch, any level.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <JoinCta size="lg" />
-              <Button asChild variant="outline" size="lg">
-                <Link href="/leaderboard">See the leaderboard</Link>
-              </Button>
-            </div>
-          </div>
-          <RatingChart lines={lines} />
+      <div className="skyline-sky relative isolate overflow-hidden">
+        <div aria-hidden className="aurora">
+          {AURORA.map((background, i) => (
+            <span key={background} style={{ "--i": i, background } as CSSProperties} />
+          ))}
         </div>
-      </Section>
+        {skyline.length >= SKYLINE_MIN && <ClubSkyline members={skyline} />}
+        {skyline.length >= SKYLINE_MIN && (
+          <p className="pointer-events-none absolute right-4 bottom-3 rounded-sm bg-background/85 px-1.5 text-xs text-fg-muted">
+            One tower for each rated member, tallest rating on the right
+          </p>
+        )}
+        <div className="pointer-events-none relative container-page flex min-h-[44rem] flex-col pt-14 pb-72 lg:min-h-[min(88svh,56rem)] lg:pt-[max(4rem,11svh)]">
+          <h1 className="max-w-[12ch] font-heading text-[clamp(2.9rem,7.6vw,6.25rem)] leading-[0.96] font-medium tracking-[-0.035em]">
+            {HEADLINE.split(" ").map((word, i) => (
+              <span key={word}>
+                <span className="enter inline-block" style={{ "--i": i } as CSSProperties}>
+                  {word}
+                </span>{" "}
+              </span>
+            ))}
+          </h1>
+          <p className="enter mt-6 max-w-[42ch] text-lead text-fg-muted text-pretty" style={{ "--i": 7 } as CSSProperties}>
+            Club contests, practice picked for your level, and a leaderboard
+            {members.length > 0 ? ` of ${members.length} members` : ""} synced from Codeforces and LeetCode.
+          </p>
+          <div
+            className="enter pointer-events-auto mt-8 flex w-fit flex-wrap gap-3"
+            style={{ "--i": 9 } as CSSProperties}
+          >
+            <JoinCta size="lg" />
+            <Button asChild variant="outline" size="lg" className="bg-background/60">
+              <Link href="/leaderboard">See the leaderboard</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {upcoming.length > 0 && (
+        <Section className="pt-14">
+          <ContestCountdown items={upcoming.slice(0, 12)} />
+        </Section>
+      )}
 
       <SmartPracticeTeaser />
 
       {(next.length > 0 || hasAwards) && (
-        <Section className="pt-20">
+        <Section className="reveal pt-20">
           <div className="grid gap-x-14 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             {next.length > 0 && (
               <div className={hasAwards ? undefined : "lg:col-span-2"}>
@@ -121,9 +149,9 @@ export default async function HomePage() {
 
       {members.length > 0 && <RankLadder ratings={members.filter((m) => m.rating).map((m) => m.rating ?? 0)} />}
 
-      <Section className="grid items-center gap-x-16 gap-y-8 pt-20 md:grid-cols-[1fr_minmax(0,22rem)]">
+      <Section className="reveal grid items-center gap-x-16 gap-y-8 pt-20 md:grid-cols-[1fr_minmax(0,22rem)]">
         <div>
-          <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-bold tracking-[-0.015em]">
+          <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-medium tracking-[-0.015em]">
             Play a round of CP Bingo
           </h2>
           <p className="mt-3 max-w-[54ch] text-body text-fg-muted text-pretty">
@@ -143,7 +171,7 @@ export default async function HomePage() {
       </Section>
 
       {(latestContests.length > 0 || latestPosts.length > 0) && (
-        <Section className="pt-20">
+        <Section className="reveal pt-20">
           <div className="grid gap-x-14 gap-y-14 lg:grid-cols-2">
             {latestContests.length > 0 && (
               <RecentList
@@ -177,14 +205,14 @@ export default async function HomePage() {
 
       <HallOfFameTeaser />
 
-      <Section className="pt-20">
+      <Section className="reveal pt-20">
         <SectionHeader title="How to get on the board" />
         <ol className="mt-7 grid gap-x-10 gap-y-8 md:grid-cols-3">
           {howItWorks.map((step, i) => (
             <li key={step.title} className="flex gap-4">
               <span
                 aria-hidden
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-feature font-heading text-body font-bold text-on-feature"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-feature font-heading text-body font-medium text-on-feature"
               >
                 {i + 1}
               </span>
@@ -201,9 +229,9 @@ export default async function HomePage() {
         </ol>
       </Section>
 
-      <Section className="pt-20 text-center">
+      <Section className="reveal pt-20 text-center">
         <PixelWordmark text="Programming Club" className="h-[clamp(4.5rem,13vw,11rem)]" />
-        <h2 className="mt-4 font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-bold tracking-[-0.015em]">
+        <h2 className="mt-4 font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-medium tracking-[-0.015em]">
           Ready to compete?
         </h2>
         <p className="mx-auto mt-3 max-w-[46ch] text-body text-fg-muted text-pretty">
@@ -264,7 +292,7 @@ function RecentList({
   return (
     <div>
       <div className="flex items-end justify-between gap-6">
-        <h2 className="font-heading text-xl font-bold tracking-[-0.01em]">{title}</h2>
+        <h2 className="font-heading text-xl font-medium tracking-[-0.01em]">{title}</h2>
         <TextLink href={action.href}>{action.label}</TextLink>
       </div>
       <ul className="mt-4 divide-y divide-hairline border-y border-hairline">

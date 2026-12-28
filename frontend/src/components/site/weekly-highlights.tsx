@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SpotlightList } from "@/components/effects/spotlight";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { AWARD_TYPE_LABELS, type LatestWeeklyAwardsResponseDto, type WeeklyAwardDto } from "@/types/api";
@@ -30,7 +31,7 @@ export function WeeklyHighlights({
 }) {
   if (!data?.computed || data.awards.length === 0) return null;
   return (
-    <ul
+    <SpotlightList
       className={cn(
         "divide-y divide-hairline rounded-panel border border-hairline bg-surface",
         !stacked && "lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0"
@@ -51,6 +52,6 @@ export function WeeklyHighlights({
           </Link>
         </li>
       ))}
-    </ul>
+    </SpotlightList>
   );
 }

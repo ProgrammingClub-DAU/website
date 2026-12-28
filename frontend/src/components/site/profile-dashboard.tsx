@@ -75,7 +75,7 @@ export default function ProfileDashboard({ userId, initialName }: { userId: stri
             <div className="mt-5 flex items-center gap-5">
               <Skeleton className="size-24 rounded-full" />
               {initialName ? (
-                <h1 className="font-heading text-3xl font-bold tracking-[-0.02em]">{initialName}</h1>
+                <h1 className="font-heading text-3xl font-medium tracking-[-0.02em]">{initialName}</h1>
               ) : (
                 <Skeleton className="h-9 w-56" />
               )}
@@ -179,7 +179,7 @@ function ProfileView({
             className="relative -mt-12 ring-4 ring-background"
           />
           <div className="min-w-0 flex-1 sm:pt-4">
-            <h1 className="font-heading text-[clamp(1.75rem,4vw,2.5rem)] leading-tight font-bold tracking-[-0.02em] text-balance">
+            <h1 className="font-heading text-[clamp(1.75rem,4vw,2.5rem)] leading-tight font-medium tracking-[-0.02em] text-balance">
               {profile.name}
             </h1>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -309,7 +309,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div>
       <dt className="text-meta text-fg-muted">{label}</dt>
-      <dd className="mt-0.5 font-heading text-2xl leading-tight font-bold tabular-nums">{children}</dd>
+      <dd className="mt-0.5 font-heading text-2xl leading-tight font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -344,7 +344,7 @@ function RatingSection({
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-heading text-xl font-bold tracking-[-0.01em]">Contest rating</h2>
+        <h2 className="font-heading text-xl font-medium tracking-[-0.01em]">Contest rating</h2>
         <Segmented
           label="Platform"
           value={platform}

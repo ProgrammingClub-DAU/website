@@ -54,17 +54,17 @@
       for(const type of ['pointerdown','wheel'])this.addEventListener(type,()=>{if(!this.finished&&this.hasAttribute('overlay'))this.finish('skipped');},{signal:this.abort.signal,passive:true});
       this.reduced.addEventListener('change',e=>{if(e.matches&&!this.finished)this.finish('reduced-motion');},{signal:this.abort.signal});
       let seen=false;
-      if(this.hasAttribute('once')){try{seen=sessionStorage.getItem(this.storageKey)==='1';}catch{}}
-      if(this.hasAttribute('only')&&location.pathname!==this.getAttribute('only'))seen=true;
-      // On a slow connection the page can be up first. Covering it then would only interrupt.
-      const shown=performance.getEntriesByName('first-contentful-paint')[0];
-      if(this.hasAttribute('once')&&shown&&performance.now()-shown.startTime>700)seen=true;
+      // app/layout.tsx covers the page and says "wait" when the film should play. By the
+      // time that has run out the page is in use, and the film would only interrupt.
+      if(this.hasAttribute('once'))seen=document.documentElement.dataset.intro!=='wait';
       if(seen){this.finished=false;this.finish('already-seen');}else this.play();
     }
     get storageKey(){return this.getAttribute('storage-key')||'programming-club:intro:v2';}
     play(){
       clearTimeout(this.timer);clearTimeout(this.exitTimer);const again=this.scene.classList.contains('done');this.finished=false;this.hidden=false;
       this.scene.className='scene';
+      // Lets the page hold its own entrance until this is over (globals.css).
+      if(this.hasAttribute('overlay'))document.documentElement.dataset.intro='playing';
       if(this.hasAttribute('overlay')&&!this.target){
         const targetId=this.getAttribute('for');this.target=targetId?document.getElementById(targetId):null;
         if(this.target){this.oldInert=this.target.inert;this.target.inert=true;}
@@ -86,6 +86,7 @@
     finish(reason='skipped'){
       if(this.finished)return;
       this.finished=true;clearTimeout(this.timer);clearTimeout(this.exitTimer);
+      delete document.documentElement.dataset.intro;
       this.scene.className='scene done';
       const complete=()=>{
         if(this.hasAttribute('overlay'))this.hidden=true;

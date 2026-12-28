@@ -59,7 +59,7 @@ export function CompareView({ data }: { data: CompareResult }) {
       </div>
 
       <section>
-        <h2 className="font-heading text-xl font-bold tracking-[-0.01em]">Contests they both entered</h2>
+        <h2 className="font-heading text-xl font-medium tracking-[-0.01em]">Contests they both entered</h2>
         {met === 0 ? (
           <p className="mt-2 text-sm text-fg-muted">They have not met in a rated Codeforces contest yet.</p>
         ) : (
@@ -109,7 +109,7 @@ export function CompareView({ data }: { data: CompareResult }) {
 
       {series.length > 0 && (
         <section>
-          <h2 className="mb-5 font-heading text-xl font-bold tracking-[-0.01em]">Codeforces rating over time</h2>
+          <h2 className="mb-5 font-heading text-xl font-medium tracking-[-0.01em]">Codeforces rating over time</h2>
           <RatingGraph series={series} />
         </section>
       )}
@@ -136,7 +136,7 @@ function Side({ member, color, right = false }: { member: CompareMemberDetail; c
 function Line({ label, a, b }: { label: string; a: number | null | undefined; b: number | null | undefined }) {
   const max = Math.max(a ?? 0, b ?? 0) || 1;
   const value = (own: number | null | undefined, other: number | null | undefined) => (
-    <span className={cn("font-heading text-lead", own != null && own > (other ?? 0) ? "font-bold" : "text-fg-muted")}>
+    <span className={cn("font-heading text-lead", own != null && own > (other ?? 0) ? "font-medium" : "text-fg-muted")}>
       {own == null ? "–" : Math.round(own).toLocaleString("en-IN")}
     </span>
   );

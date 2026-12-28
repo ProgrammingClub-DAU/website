@@ -28,7 +28,7 @@ export default async function HallOfFamePage() {
 
   return (
     <>
-      <PageHeader title="Hall of Fame" description="ICPC standings, contest wins and club milestones, newest first." />
+      <PageHeader algorithm="pascal" title="Hall of Fame" description="ICPC standings, contest wins and club milestones, newest first." />
 
       <Section>
         {entries === null ? (
@@ -82,7 +82,7 @@ function Entry({ entry, priority, tilt }: { entry: HallOfFameEntry; priority: bo
       )}
       <div className={photo ? undefined : "max-w-3xl md:col-span-2"}>
         <p className="text-sm text-fg-muted">{formatDay(entry.achievedOn)}</p>
-        <h2 className="mt-1.5 font-heading text-[clamp(1.375rem,2.6vw,1.875rem)] leading-tight font-bold tracking-[-0.015em] text-pretty group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
+        <h2 className="mt-1.5 font-heading text-[clamp(1.375rem,2.6vw,1.875rem)] leading-tight font-medium tracking-[-0.015em] text-pretty group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4">
           <Link href={`/hall-of-fame/${entry.id}`} className="after:absolute after:inset-0 after:rounded-panel">
             {entry.heading}
           </Link>

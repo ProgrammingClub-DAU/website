@@ -45,6 +45,7 @@ export default function AboutPage() {
   return (
     <>
       <PageHeader
+        algorithm="hilbert"
         title="A student club built around practice"
         description={`${site.fullName} is run by students at ${site.university}. It is for anyone at DAU who wants to get better at solving problems with code: first-years who have never opened an online judge, students preparing for placement rounds, and seasoned contestants alike.`}
       />
@@ -68,7 +69,7 @@ export default function AboutPage() {
         </dl>
       </Section>
 
-      <Section className="grid gap-x-14 gap-y-6 pb-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <Section className="reveal grid gap-x-14 gap-y-6 pb-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <SectionHeader
           title="What we run"
           description={
@@ -92,7 +93,7 @@ export default function AboutPage() {
         </ul>
       </Section>
 
-      <Section className="pb-18">
+      <Section className="reveal pb-18">
         <SectionHeader title="New to competitive programming?" />
         <div className="mt-6 grid gap-x-12 gap-y-9 md:grid-cols-3">
           {[
@@ -140,7 +141,7 @@ export default function AboutPage() {
         </ul>
       </Section>
 
-      <Section className="grid gap-x-14 gap-y-6 pb-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+      <Section className="reveal grid gap-x-14 gap-y-6 pb-18 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <SectionHeader title="Common questions" className="content-start" />
         <dl className="border-t border-hairline">
           {faq.map((item) => (
@@ -154,12 +155,12 @@ export default function AboutPage() {
 
       <HallOfFameTeaser title="Past results" />
 
-      <Section className="pt-18">
+      <Section className="reveal pt-18">
         <SectionHeader title="How to join" description="Open to every DAU student, any batch, any experience." />
         <ol className="mt-6 grid gap-x-10 gap-y-6 md:grid-cols-3">
           {joinSteps.map((step, i) => (
             <li key={step} className="flex gap-4 border-t border-hairline pt-4 text-body">
-              <span className="font-heading text-xl leading-none font-bold text-primary">{i + 1}</span>
+              <span className="font-heading text-xl leading-none font-medium text-primary">{i + 1}</span>
               {step}
             </li>
           ))}

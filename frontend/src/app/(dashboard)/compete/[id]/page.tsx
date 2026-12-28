@@ -211,7 +211,7 @@ function Board({ match, onChange }: { match: Match; onChange: (match: Match) => 
               {scores.map(({ team, squares }) => (
                 <li key={team.color} className="flex items-center gap-3">
                   <span
-                    className="flex size-9 shrink-0 items-center justify-center rounded-control font-heading text-lead font-bold tabular-nums"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-control font-heading text-lead font-medium tabular-nums"
                     style={teamStyle(team.color)}
                   >
                     {squares}

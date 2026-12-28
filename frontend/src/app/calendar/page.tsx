@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 
+import { ContestCountdown } from "@/components/site/contest-countdown";
 import { CalendarList } from "@/components/site/calendar-list";
 import { CopyCalendarLink } from "@/components/site/copy-calendar-link";
 import { PageHeader, Section } from "@/components/site/primitives";
@@ -31,13 +32,17 @@ export default async function CalendarPage() {
   return (
     <>
       <PageHeader
+        algorithm="intervals"
         title="Calendar"
         description="Rounds on the big judges and club events for the next 30 days. All times are in IST."
         actions={<CopyCalendarLink />}
       />
       <Section>
         {items ? (
-          <CalendarList items={current(items)} />
+          <>
+            <ContestCountdown items={current(items).slice(0, 12)} className="mb-10" />
+            <CalendarList items={current(items)} />
+          </>
         ) : (
           <Notice tone="error" title="Could not load the calendar">
             The server may be waking up. Refresh in a few seconds.

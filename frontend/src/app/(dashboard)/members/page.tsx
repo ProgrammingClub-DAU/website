@@ -28,6 +28,7 @@ export default async function MembersPage() {
   return (
     <>
       <PageHeader
+        algorithm="percolation"
         title="Committee"
         description="The committee for the 2026–27 term. Reach out to any of them about joining, contests or events."
       />

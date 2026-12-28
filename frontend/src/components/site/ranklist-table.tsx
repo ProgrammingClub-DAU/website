@@ -149,7 +149,7 @@ function Podium({ title, top }: { title: string; top: ShownRow[] }) {
         <ol className="mt-2 divide-y divide-hairline">
           {top.map(({ row, rank, tied }) => (
             <li key={row.member.id} className="flex items-baseline gap-3 py-2 text-sm">
-              <span className={cn("w-5 font-heading text-lead font-bold tabular-nums", rank === 1 && "text-medal")}>{rank}</span>
+              <span className={cn("w-5 font-heading text-lead font-medium tabular-nums", rank === 1 && "text-medal")}>{rank}</span>
               <ListLink
                 href={`/profile/${row.member.id}`}
                 className="min-w-0 flex-1 truncate font-semibold underline-offset-4 hover:underline"

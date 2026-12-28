@@ -51,20 +51,28 @@ public/club-intro.js the logo animation, a custom element with no dependencies
 Dark is the default and is close to black. Text tokens reach 4.5:1 on every surface
 in both themes, and `test_contrast.py` fails if a change breaks that.
 
-**Type** is Archivo, set wide for headings, and JetBrains Mono for code only. Sizes
-are `text-meta`, `text-body` and `text-lead` for text. `cn` in `lib/utils.ts` has to
-know about any new size, or tailwind-merge takes it for a colour and drops the real
-one.
+**Type** is Funnel Display for headings and large figures, at medium weight, Geist for
+everything else, and JetBrains Mono for code only. Sizes are `text-meta`, `text-body`
+and `text-lead` for text. `cn` in `lib/utils.ts` has to know about any new size, or
+tailwind-merge takes it for a colour and drops the real one.
 
 **What makes it this club's site**, and worth keeping:
 
-- the logo drawing itself, once a session, on the home page only. Any click, scroll
-  or Escape skips it
+- the logo drawing itself on the first visit of a session, whichever page that is. Any
+  click, scroll or Escape skips it
+- the club's skyline on the home page: one tower of pixels for each rated member, in
+  their rank colour, under an aurora (`home/club-skyline.tsx`)
+- an algorithm running behind the header of every section, named in its corner. They are
+  real implementations (`lib/algorithms.ts`); pass `algorithm` to `PageHeader`
+- the dot-matrix countdown to the next round
 - the rank ladder on the home page and the podium on the leaderboard
 - members' banners behind their leaderboard rows (`lib/banner-art.ts`)
 - the pixel field behind sign-in and the dotted wordmark
 - the Hall of Fame polaroids and the events timeline that draws as you scroll
+- cards that lean towards the pointer, panels lit by it, sections that rise into view
 - the theme switch that opens as a circle from the button
+
+When a page feels slow, make its effect cheaper. Do not remove it.
 
 They are CSS or a 2D canvas. There is no WebGL and no animation library. Canvas
 effects go through `effects/use-canvas-loop.ts`, which stops drawing off screen, in

@@ -66,7 +66,7 @@ export default function LoginForm() {
     <div className="relative flex min-h-[calc(100dvh-4rem)] flex-col items-center justify-center px-5 py-14">
       <PixelField />
       <div className="relative w-full max-w-md rounded-panel border border-border bg-surface p-7 shadow-float sm:p-9">
-        <h1 className="font-heading text-3xl font-bold tracking-[-0.02em]">Sign in</h1>
+        <h1 className="font-heading text-3xl font-medium tracking-[-0.02em]">Sign in</h1>
         <p className="mt-2 text-body text-fg-muted">
           Use your DAU Google account, the one ending in{" "}
           <span className="font-semibold text-foreground">@dau.ac.in</span>. Your first sign-in creates your account.

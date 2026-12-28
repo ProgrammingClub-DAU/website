@@ -19,8 +19,9 @@ export function SmartPracticeTeaser() {
   return (
     <Section className="pt-14">
       <Spotlight className="dark grid gap-10 rounded-panel bg-feature text-on-feature p-6 md:p-10 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-16">
+        <span aria-hidden className="runs-round" />
         <div>
-          <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-bold tracking-[-0.015em]">
+          <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-medium tracking-[-0.015em]">
             Not sure what to solve next?
           </h2>
           <p className="mt-3 max-w-[54ch] text-body text-fg-muted text-pretty">

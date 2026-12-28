@@ -24,7 +24,7 @@ export function PastEvents({ events }: { events: Event[] }) {
     <div className="space-y-12">
       {years.map(({ year, events: held }) => (
         <section key={year} aria-label={year} className="grid gap-x-10 gap-y-3 lg:grid-cols-[9rem_1fr]">
-          <h3 className="pt-3.5 font-heading text-xl font-bold tabular-nums">{year}</h3>
+          <h3 className="pt-3.5 font-heading text-xl font-medium tabular-nums">{year}</h3>
           <ul className="relative pl-7">
             {/* The club's timeline. The line fills as the reader moves down it. */}
             <span aria-hidden className="absolute top-6 bottom-9 left-[5px] w-0.5 bg-surface-3 [mask-image:linear-gradient(#000_calc(100%-2.5rem),transparent)]" />

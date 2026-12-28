@@ -30,6 +30,7 @@ export default async function EventsPage() {
   return (
     <>
       <PageHeader
+        algorithm="life"
         title="Events"
         description="Club contests and lectures: what is next, and results and photos from the ones already held."
       />
@@ -61,7 +62,7 @@ export default async function EventsPage() {
         )}
       </Section>
 
-      <Section className="pt-16">
+      <Section className="reveal pt-16">
         <SectionHeader title="Past events" />
         <div className="mt-6">
           {completed === null ? (
@@ -89,7 +90,7 @@ function UpcomingEvent({ event, next }: { event: Event; next: boolean }) {
       )}
     >
       <time dateTime={event.eventDate} className="flex items-baseline gap-2 sm:block sm:w-20">
-        <span className="font-heading text-5xl leading-none font-bold tabular-nums">
+        <span className="font-heading text-5xl leading-none font-medium tabular-nums">
           {formatEventDate(event.eventDate, { day: "numeric" })}
         </span>
         <span className="text-body font-semibold sm:mt-1 sm:block">
@@ -97,7 +98,7 @@ function UpcomingEvent({ event, next }: { event: Event; next: boolean }) {
         </span>
       </time>
       <div className="min-w-0">
-        <h2 className="font-heading text-2xl leading-tight font-bold tracking-[-0.01em] text-pretty">{event.title}</h2>
+        <h2 className="font-heading text-2xl leading-tight font-medium tracking-[-0.01em] text-pretty">{event.title}</h2>
         <p className="mt-1.5 text-body">
           {formatEventDate(event.eventDate, { weekday: "long", hour: "numeric", minute: "2-digit" })} at {event.location}
           {event.eventType && `. ${EVENT_TYPE_LABELS[event.eventType]}.`}

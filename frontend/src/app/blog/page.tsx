@@ -40,6 +40,7 @@ export default async function BlogPage() {
   return (
     <>
       <PageHeader
+        algorithm="rule30"
         title="Blog"
         description="Contest editorials, algorithm guides and other writing by club members."
         actions={

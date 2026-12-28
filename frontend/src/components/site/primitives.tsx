@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 
+import { AlgorithmField } from "@/components/effects/algorithm-field";
+import { ALGORITHMS, type AlgorithmKey } from "@/lib/algorithms";
 import { rankColor, type CfRankKey } from "@/lib/cf-ranks";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +20,7 @@ export function PageHeader({
   description,
   actions,
   back,
+  algorithm,
   children,
   className,
 }: {
@@ -26,12 +29,23 @@ export function PageHeader({
   actions?: ReactNode;
   /** The page this one belongs to. */
   back?: { href: string; label: string };
+  /** What runs in pixels behind the header. One per section of the site. */
+  algorithm?: AlgorithmKey;
   /** Tabs or filters, under the description. */
   children?: ReactNode;
   className?: string;
 }) {
   return (
-    <header className={cn("container-page pt-8 pb-8 md:pt-12", className)}>
+    <header className={cn("relative isolate", algorithm && "mb-8 overflow-hidden border-b border-hairline")}>
+      {algorithm && (
+        <>
+          <AlgorithmField algorithm={algorithm} className="header-field absolute -z-10" />
+          <p aria-hidden className="absolute right-4 bottom-2.5 -z-10 hidden rounded-sm bg-background/85 px-1.5 text-xs text-fg-subtle md:block">
+            Running: {ALGORITHMS[algorithm].name}
+          </p>
+        </>
+      )}
+      <div className={cn("container-page pt-8 pb-8 md:pt-12", algorithm && "md:pt-16 md:pb-16", className)}>
       {back && (
         <Link
           href={back.href}
@@ -43,16 +57,17 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div className="min-w-0">
-          <h1 className="font-heading text-[clamp(2rem,4.5vw,3rem)] leading-[1.05] font-bold tracking-[-0.02em] text-balance">
+          <h1 className="font-heading text-[clamp(2rem,4.5vw,3rem)] leading-[1.05] font-medium tracking-[-0.02em] text-balance">
             {title}
           </h1>
           {description && (
             <p className="mt-3 max-w-[62ch] text-body text-fg-muted text-pretty md:text-base">{description}</p>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="-m-2 flex flex-wrap items-center gap-2 rounded-panel bg-background/90 p-2">{actions}</div>}
       </div>
       {children && <div className="mt-6">{children}</div>}
+      </div>
     </header>
   );
 }
@@ -71,7 +86,7 @@ export function SectionHeader({
   return (
     <div className={cn("flex flex-wrap items-end justify-between gap-x-8 gap-y-3", className)}>
       <div className="min-w-0">
-        <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-bold tracking-[-0.015em] text-balance">
+        <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-medium tracking-[-0.015em] text-balance">
           {title}
         </h2>
         {description && <p className="mt-2 max-w-[60ch] text-body text-fg-muted text-pretty">{description}</p>}
