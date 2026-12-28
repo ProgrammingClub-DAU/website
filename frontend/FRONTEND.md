@@ -20,6 +20,8 @@ npm run build
 
 Browser checks are in `tests/` and are run by hand. How to run them is at the top
 of `tests/conftest.py`. `tests/test_contrast.py` needs no browser or server.
+`tests/test_admin.py` answers for the API itself (`tests/admin_api.py`), so it needs no
+account and writes nothing.
 
 ## Where things are
 
@@ -29,7 +31,10 @@ src/components/ui/  buttons, fields, sheets, dialogs, toasts, tables
 src/components/site/ navbar, footer, page headers, leaderboard, profile
 src/components/home/ sections of the home page
 src/components/effects/ canvas effects and the hook that drives them
-src/components/admin/ one component per admin tab
+src/components/admin/ the admin: its frame (admin-shell), one component per section,
+                    and the parts they share (ui.tsx)
+src/lib/admin-sections.ts the admin's sections. The sidebar, page headers and the
+                    command palette are all built from it
 src/lib/            API clients, formatting, rank colours
 public/club-intro.js the logo animation, a custom element with no dependencies
 ```
@@ -69,6 +74,8 @@ tailwind-merge takes it for a colour and drops the real one.
 - members' banners behind their leaderboard rows (`lib/banner-art.ts`)
 - the pixel field behind sign-in and the dotted wordmark
 - the Hall of Fame polaroids and the events timeline that draws as you scroll
+- page titles that decode themselves from symbols, figures that count up, and a burst of
+  pixels when something is finished (`effects/decode.tsx`, `count-up.tsx`, `pixel-burst.ts`)
 - cards that lean towards the pointer, panels lit by it, sections that rise into view
 - the theme switch that opens as a circle from the button
 
@@ -87,6 +94,9 @@ after link text, and rows of dots between details.
   `relative`. Without that the hidden element still widens or lengthens the page.
 - The navbar and footer come from `components/site/site-chrome.tsx`, which leaves
   them out where a page has its own frame.
+- Admin forms open in `FormSheet`, which is not a modal dialog on purpose: Cloudinary's
+  uploader opens on the page body and could not be clicked behind one. It makes
+  `#admin-frame` inert instead, so anything shown over a form has to be on the body.
 - Avatars use `ui/avatar-image.tsx`, which falls back to initials when a picture is
   gone.
 - Large photos go through `next/image` with a real `sizes`. The gallery shows

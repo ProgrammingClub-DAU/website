@@ -4,6 +4,7 @@ import { MemberLinks } from "@/components/site/member-links";
 import { Avatar } from "@/components/ui/avatar";
 import { ListLink } from "@/components/ui/list-link";
 import { getClubRoleLabel } from "@/lib/club-roles";
+import { cn } from "@/lib/utils";
 import type { ClubRole, PublicMember } from "@/types/api";
 
 const CORE_ORDER: ClubRole[] = ["CONVENOR", "DEPUTY_CONVENOR", "CORE", "ASSOCIATE_CORE"];
@@ -77,7 +78,7 @@ function Group({ title, members }: { title: string; members: PublicMember[] }) {
   );
 }
 
-/** One person: photo, name, one line, and their links. Used for the site's builders too. */
+/** One person: photo, name, their post, and their links. The site's builders have no post here. */
 export function PersonRow({
   name,
   avatarUrl,
@@ -88,11 +89,11 @@ export function PersonRow({
   name: string;
   avatarUrl?: string | null;
   href?: string;
-  line: string;
+  line?: string;
   links?: Pick<PublicMember, "codeforcesHandle" | "leetcodeHandle" | "githubUrl" | "linkedinUrl">;
 }) {
   return (
-    <li className="flex gap-4">
+    <li className={cn("flex gap-4", !line && "items-center")}>
       <Avatar src={avatarUrl} name={name} size={64} />
       <div className="min-w-0">
         <h3 className="text-body leading-snug font-bold">
@@ -104,7 +105,7 @@ export function PersonRow({
             name
           )}
         </h3>
-        <p className="text-sm text-fg-muted text-pretty">{line}</p>
+        {line && <p className="text-sm text-fg-muted text-pretty">{line}</p>}
         {links && <MemberLinks name={name} member={links} />}
       </div>
     </li>

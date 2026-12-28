@@ -1,243 +1,177 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import {
-  FileText,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  Loader2,
-  AlertCircle,
-} from "lucide-react";
-import { blogService } from "@/lib/services/blog";
-import { apiErrorMessage } from "@/lib/api-error";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, CheckCheck, Undo2 } from "lucide-react";
+
+import { AdminBody, AdminHeader, FormSheet, useConfirm } from "@/components/admin/ui";
+import { pixelBurst } from "@/components/effects/pixel-burst";
 import { MarkdownRenderer } from "@/components/site/markdown-renderer";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/input";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill } from "@/components/ui/pill";
+import { toast } from "@/components/ui/toast";
+import { apiErrorMessage } from "@/lib/api-error";
+import { blogService } from "@/lib/services/blog";
+import { cn, timeAgo } from "@/lib/utils";
+import { useAdminAttention } from "@/store/admin-attention";
 import type { BlogEditDto } from "@/types/api";
-import { serverDate } from "@/lib/utils";
 
+const sentAt = (post: BlogEditDto) => timeAgo(post.submittedAt ?? post.createdAt);
+
+/** The queue on the left, the post itself on the right, as readers will see it. */
 export function BlogReviewManager() {
-  const [queue, setQueue] = useState<BlogEditDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedPost, setSelectedPost] = useState<BlogEditDto | null>(null);
-  const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
-  const [rejectingPost, setRejectingPost] = useState<BlogEditDto | null>(null);
-  const [rejectNote, setRejectNote] = useState("");
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  const loadQueue = async () => {
-    try {
-      const res = await blogService.reviewQueue();
-      setQueue(res || []);
-    } catch (err) {
-      console.error("Failed to load review queue:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { posts: queue, loadPosts } = useAdminAttention();
+  const [error, setError] = useState<string | null>(null);
+  const linked = Number(useSearchParams().get("post"));
+  /** Null is "whichever comes first" on a wide screen, and the list on a phone. */
+  const [chosen, setChosen] = useState<number | null>(linked || null);
+  const [sendingBack, setSendingBack] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const publishButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    loadQueue();
-  }, []);
+    loadPosts().catch((err) => setError(apiErrorMessage(err, "Reload the page to try again.")));
+  }, [loadPosts]);
 
-  const handleApprove = async (id: number) => {
-    setActionLoadingId(id);
-    setStatusMessage(null);
+  const picked = queue?.find((p) => p.id === chosen);
+  const post = picked ?? queue?.[0];
+
+  const publish = (item: BlogEditDto) =>
+    confirm({
+      title: `Publish ${item.title}?`,
+      description: `It goes on the blog now, under ${item.authorName}'s name.`,
+      confirmLabel: "Publish",
+      danger: false,
+      failure: "Could not publish the post.",
+      run: async () => {
+        await blogService.publish(item.id);
+        pixelBurst(publishButton.current, 70);
+        toast.success(`${item.title} is published.`);
+        setChosen(null);
+        await loadPosts();
+      },
+    });
+
+  const sendBack = async () => {
+    if (!post) return;
+    setBusy(true);
+    setNoteError(null);
     try {
-      await blogService.publish(id);
-      setStatusMessage("Post approved and published successfully.");
-      setSelectedPost(null);
-      await loadQueue();
+      await blogService.reject(post.id, note.trim());
+      toast.success(`Sent back to ${post.authorName} with your note.`);
+      setSendingBack(false);
+      setNote("");
+      setChosen(null);
+      await loadPosts();
     } catch (err) {
-      console.error("Failed to publish post:", err);
-      alert(`Failed to publish post: ${apiErrorMessage(err, "Please try again.")}`);
+      setNoteError(apiErrorMessage(err, "Could not send the post back."));
     } finally {
-      setActionLoadingId(null);
+      setBusy(false);
     }
   };
-
-  const handleReject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rejectingPost || !rejectNote.trim()) return;
-
-    setActionLoadingId(rejectingPost.id);
-    try {
-      await blogService.reject(rejectingPost.id, rejectNote.trim());
-      setStatusMessage("Post rejected with feedback note.");
-      setRejectingPost(null);
-      setRejectNote("");
-      setSelectedPost(null);
-      await loadQueue();
-    } catch (err) {
-      console.error("Failed to reject post:", err);
-      alert(`Failed to reject post: ${apiErrorMessage(err, "Please try again.")}`);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="p-12 text-center tabular-nums text-xs text-fg-muted animate-pulse">
-        Loading blog review queue...
-      </div>
-    );
-  }
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="rounded-panel border border-border bg-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <FileText className="size-4 text-primary" />
-            Editorial Review Queue
-          </h3>
-          <p className="text-xs text-fg-muted mt-0.5">
-            Review member-submitted contest writeups, tutorials, and articles before publication.
-          </p>
-        </div>
-        <span className="text-xs tabular-nums px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/30">
-          {queue.length} pending review
-        </span>
-      </div>
-
-      {statusMessage && (
-        <div className="rounded-panel bg-surface-2 border border-border p-3 text-xs tabular-nums text-foreground flex items-center gap-2">
-          <CheckCircle2 className="size-4 text-ok shrink-0" />
-          {statusMessage}
-        </div>
-      )}
-
-      {/* Review Queue List */}
-      {queue.length === 0 ? (
-        <div className="rounded-panel border border-border bg-surface p-12 text-center text-xs text-fg-muted tabular-nums">
-          The review queue is completely clear! No articles waiting for review.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {queue.map((post) => {
-            const isActing = actionLoadingId === post.id;
-            const isPreviewing = selectedPost?.id === post.id;
-
-            return (
-              <div
-                key={post.id}
-                className="rounded-panel border border-border bg-surface p-5 space-y-4 transition-all"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-                  <div>
-                    <span className="text-xs tabular-nums px-2 py-0.5 rounded-full bg-warn/15 text-warn border border-warn/30">
-                      Pending Review
+    <>
+      <AdminHeader tab="blogs" />
+      <AdminBody>
+        {error && !queue ? (
+          <Notice tone="error" title="The queue could not be loaded">
+            {error}
+          </Notice>
+        ) : !queue ? (
+          <div className="grid gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
+            <Skeleton className="h-48" />
+            <Skeleton className="h-96" />
+          </div>
+        ) : !post ? (
+          <Notice title="The queue is empty">Posts that members send for review appear here.</Notice>
+        ) : (
+          <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)]">
+            <ul className={cn("space-y-1.5 lg:sticky lg:top-6", picked && "max-lg:hidden")}>
+              {queue.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={item.id === post.id ? "true" : undefined}
+                    onClick={() => {
+                      setChosen(item.id);
+                      window.scrollTo(0, 0);
+                    }}
+                    className={cn(
+                      "w-full rounded-panel border p-4 text-left transition-colors",
+                      item.id === post.id ? "border-primary/60 bg-surface-2 max-lg:border-border max-lg:bg-surface" : "border-border bg-surface hover:bg-surface-2"
+                    )}
+                  >
+                    <span className="line-clamp-2 text-sm font-semibold">{item.title}</span>
+                    <span className="mt-1 block text-meta text-fg-muted">
+                      {item.authorName}, {sentAt(item)}
                     </span>
-                    <h4 className="text-base font-bold text-foreground mt-1.5">{post.title}</h4>
-                    <div className="flex flex-wrap items-center gap-4 mt-1 text-xs tabular-nums text-fg-muted">
-                      <span>Author: {post.authorName}</span>
-                      <span>Tags: {post.tags || "None"}</span>
-                      <span>
-                        Submitted:{" "}
-                        {post.submittedAt
-                          ? serverDate(post.submittedAt).toLocaleDateString("en-IN")
-                          : serverDate(post.createdAt).toLocaleDateString("en-IN")}
-                      </span>
-                    </div>
-                  </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedPost(isPreviewing ? null : post)}
-                      className="inline-flex items-center gap-1 rounded-panel border border-border bg-surface-2 px-3 py-1.5 text-xs tabular-nums text-foreground hover:bg-surface-3 transition-colors"
-                    >
-                      <Eye className="size-3.5" />
-                      {isPreviewing ? "Close Preview" : "Preview"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleApprove(post.id)}
-                      disabled={isActing}
-                      className="inline-flex items-center gap-1 rounded-panel bg-ok px-3.5 py-1.5 text-xs font-semibold text-on-solid hover:bg-ok transition-colors disabled:opacity-50"
-                    >
-                      {isActing ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="size-3.5" />
-                      )}
-                      Approve & Publish
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRejectingPost(post);
-                        setRejectNote("");
-                      }}
-                      disabled={isActing}
-                      className="inline-flex items-center gap-1 rounded-panel border border-bad/30 bg-bad/10 px-3 py-1.5 text-xs font-semibold text-bad hover:bg-bad/20 transition-colors disabled:opacity-50"
-                    >
-                      <XCircle className="size-3.5" />
-                      Reject
-                    </button>
-                  </div>
+            <article className={cn("rounded-panel border border-border bg-surface", !picked && "max-lg:hidden")}>
+              <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-t-panel border-b border-hairline bg-surface p-3 lg:top-0">
+                <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setChosen(null)}>
+                  <ArrowLeft aria-hidden /> Queue
+                </Button>
+                <p className="px-2 text-meta text-fg-muted max-sm:hidden">
+                  By {post.authorName}, {post.readMinutes} min read
+                </p>
+                <div className="ml-auto flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setSendingBack(true)}>
+                    <Undo2 aria-hidden /> Send back
+                  </Button>
+                  <Button ref={publishButton} size="sm" onClick={() => publish(post)}>
+                    <CheckCheck aria-hidden /> Publish
+                  </Button>
                 </div>
-
-                {/* Expanded Markdown Preview */}
-                {isPreviewing && (
-                  <div className="rounded-panel border border-border bg-surface-3 p-6 max-h-[500px] overflow-y-auto space-y-4">
-                    <div className="text-xs tabular-nums text-fg-subtle border-b border-border pb-2">
-                      Full Article Markdown Preview:
-                    </div>
-                    <MarkdownRenderer content={post.content} />
+              </div>
+              <div className="px-5 py-8 md:px-10">
+                <h2 className="font-heading text-3xl leading-tight font-medium tracking-[-0.02em] text-balance md:text-4xl">{post.title}</h2>
+                {post.tags && (
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {post.tags.split(",").map((tag) => (
+                      <Pill key={tag}>{tag.trim()}</Pill>
+                    ))}
                   </div>
                 )}
+                <div className="mt-8">
+                  <MarkdownRenderer content={post.content} />
+                </div>
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Reject Note Dialog Modal */}
-      {rejectingPost && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-panel border border-border bg-surface p-6 space-y-4">
-            <div>
-              <h4 className="text-base font-bold text-foreground flex items-center gap-2">
-                <AlertCircle className="size-4 text-bad" />
-                Reject Post: &quot;{rejectingPost.title}&quot;
-              </h4>
-              <p className="text-xs text-fg-muted mt-1">
-                Provide feedback to the author explaining what needs to be revised before publication.
-              </p>
-            </div>
-
-            <form onSubmit={handleReject} className="space-y-4">
-              <textarea
-                value={rejectNote}
-                onChange={(e) => setRejectNote(e.target.value)}
-                placeholder="Explain the required revisions (e.g. Needs problem code explanation, formatting fixes...)"
-                rows={4}
-                required
-                className="w-full rounded-panel border border-border bg-surface-2 p-3 text-xs text-foreground placeholder:text-fg-subtle focus:border-bad/50 focus:outline-none"
-              />
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRejectingPost(null)}
-                  className="rounded-panel px-4 py-2 text-xs text-fg-muted hover:text-foreground"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoadingId === rejectingPost.id || !rejectNote.trim()}
-                  className="rounded-panel bg-bad px-4 py-2 text-xs font-semibold text-on-solid hover:bg-bad disabled:opacity-50"
-                >
-                  {actionLoadingId === rejectingPost.id ? "Rejecting..." : "Send Rejection Note"}
-                </button>
-              </div>
-            </form>
+            </article>
           </div>
-        </div>
+        )}
+      </AdminBody>
+      {post && (
+        <FormSheet
+          open={sendingBack}
+          title="Send back to the author"
+          description={`${post.authorName} sees your note, edits the post and can send it again.`}
+          dirty={note !== ""}
+          busy={busy}
+          error={noteError}
+          submitLabel="Send back"
+          onClose={() => {
+            setSendingBack(false);
+            setNote("");
+          }}
+          onSubmit={sendBack}
+        >
+          <Field label="What needs to change" hint="Up to 500 characters." required>
+            <Textarea required autoFocus rows={8} maxLength={500} placeholder="Explain why the greedy choice is safe, and add the time complexity." value={note} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+        </FormSheet>
       )}
-    </div>
+      {confirmDialog}
+    </>
   );
 }

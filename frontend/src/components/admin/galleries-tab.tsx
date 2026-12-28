@@ -1,585 +1,312 @@
 "use client";
 
-// The Galleries tab of the admin dashboard, loaded on demand by admin/page.tsx.
-import React, { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { eventsService } from "@/lib/services/events";
-import { galleryService, type MemberGalleryPhotoRequest } from "@/lib/services/gallery";
-import { openUploadWidget } from "@/lib/cloudinary";
-import { type Event, type EventPhoto, type MemberGalleryPhoto } from "@/types/api";
-import { Trash2, XCircle, Loader2, Upload } from "lucide-react";
-import { serverDate } from "@/lib/utils";
+import { useEffect, useMemo, useState } from "react";
+import { Trash2, Upload } from "lucide-react";
 
-// ══════════════════════════════════════════════════════════════════
-// TAB 3: GALLERIES MANAGEMENT
-// ══════════════════════════════════════════════════════════════════
+import { AdminBody, AdminHeader, uploadImages, useConfirm } from "@/components/admin/ui";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/input";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Segmented } from "@/components/ui/segmented";
+import { toast } from "@/components/ui/toast";
+import { apiErrorMessage } from "@/lib/api-error";
+import { eventsService } from "@/lib/services/events";
+import { galleryService } from "@/lib/services/gallery";
+import { formatEventDate, formatServerTimestamp } from "@/lib/utils";
+import type { Event } from "@/types/api";
+
+interface Photo {
+  id: number;
+  imageUrl: string;
+  caption: string | null;
+  uploadedAt: string;
+}
+
+/** Where photos are kept: an event, or a batch. */
+interface Album {
+  /** Also the React key, so each album starts fresh. */
+  id: string;
+  name: string;
+  folder: string;
+  list: () => Promise<Photo[]>;
+  add: (imageUrl: string, caption: string | null) => Promise<Photo>;
+  remove: (id: number) => Promise<void>;
+}
+
+const eventAlbum = (event: Event): Album => ({
+  id: `event-${event.id}`,
+  name: event.title,
+  folder: `cpclub/events/${event.id}`,
+  list: () => eventsService.getEventPhotos(event.id),
+  add: (imageUrl, caption) => eventsService.addEventPhoto(event.id, { imageUrl, caption }),
+  remove: eventsService.deleteEventPhoto,
+});
+
+const batchAlbum = (batchYear: number): Album => ({
+  id: `batch-${batchYear}`,
+  name: `the batch of ${batchYear}`,
+  folder: `cpclub/batch_${batchYear}`,
+  list: () => galleryService.getPhotosByBatch(batchYear),
+  add: (imageUrl, caption) => galleryService.addMemberPhoto({ batchYear, imageUrl, caption }),
+  remove: galleryService.deleteMemberPhoto,
+});
 
 export function GalleriesTab() {
-  const [subTab, setSubTab] = useState<"members" | "events">("members");
-
+  const [view, setView] = useState<"events" | "batches">("events");
   return (
-    <div className="space-y-6">
-      <div className="flex gap-2 border-b border-border/60 pb-3">
-        <button
-          onClick={() => setSubTab("members")}
-          className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-            subTab === "members"
-              ? "bg-primary text-primary-foreground"
-              : "border border-border text-fg-muted hover:text-foreground"
-          }`}
-        >
-          Member Batch Gallery
-        </button>
-        <button
-          onClick={() => setSubTab("events")}
-          className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-            subTab === "events"
-              ? "bg-primary text-primary-foreground"
-              : "border border-border text-fg-muted hover:text-foreground"
-          }`}
-        >
-          Event Galleries
-        </button>
-      </div>
-
-      {subTab === "members" ? <MemberGalleryManager /> : <EventGalleryManager />}
-    </div>
+    <>
+      <AdminHeader tab="galleries" />
+      <AdminBody>
+        <Segmented
+          label="Which photos"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "events", label: "Events" },
+            { value: "batches", label: "Batches" },
+          ]}
+        />
+        {view === "events" ? <EventPhotos /> : <BatchPhotos />}
+      </AdminBody>
+    </>
   );
 }
 
-function MemberGalleryManager() {
-  const [photos, setPhotos] = useState<MemberGalleryPhoto[]>([]);
-  const [availableYears, setAvailableYears] = useState<number[]>([]);
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [loading, setLoading] = useState(false);
-  const [uploadBatchYear, setUploadBatchYear] = useState<number>(new Date().getFullYear());
-  const [uploadCaption, setUploadCaption] = useState("");
-  const [uploadImageUrl, setUploadImageUrl] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+function EventPhotos() {
+  const [events, setEvents] = useState<Event[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
 
-  const loadYears = useCallback(async () => {
-    try {
-      const years = await galleryService.getAvailableBatchYears();
-      setAvailableYears(years);
-      if (years.length > 0 && !years.includes(selectedYear)) {
-        setSelectedYear(years[0]);
-      }
-    } catch (err) {
-      console.error("Failed to load batch years:", err);
-    }
-  }, [selectedYear]);
-
-  const loadPhotos = useCallback(async (year: number) => {
-    setLoading(true);
-    try {
-      const data = await galleryService.getPhotosByBatch(year);
-      setPhotos(data);
-    } catch (err) {
-      console.error("Failed to load batch photos:", err);
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    let ignore = false;
+    eventsService
+      .getAllAdmin()
+      .then((list) => !ignore && setEvents(list.sort((a, b) => b.eventDate.localeCompare(a.eventDate))))
+      .catch((err) => !ignore && setError(apiErrorMessage(err, "Reload the page to try again.")));
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  useEffect(() => {
-    loadYears();
-  }, [loadYears]);
+  // The latest event that has happened is the one with photos to add.
+  const event = events?.find((e) => e.id === chosen) ?? events?.find((e) => e.status === "COMPLETED") ?? events?.[0];
+  const album = useMemo(() => event && eventAlbum(event), [event]);
 
-  useEffect(() => {
-    if (selectedYear) {
-      loadPhotos(selectedYear);
-    }
-  }, [selectedYear, loadPhotos]);
-
-  const handleOpenCloudinary = () => {
-    const opened = openUploadWidget({
-      folder: `cpclub/batch_${uploadBatchYear}`,
-      onUpload: (url) => setUploadImageUrl(url),
-    });
-    if (!opened) {
-      const url = window.prompt("Photo upload is unavailable. Paste an image URL instead:");
-      if (url) setUploadImageUrl(url.trim());
-    }
-  };
-
-  const handleUploadPhoto = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadImageUrl || !uploadBatchYear) {
-      setStatusMessage({ type: "error", text: "Image URL and Batch Year are required." });
-      return;
-    }
-
-    setIsUploading(true);
-    setStatusMessage(null);
-    try {
-      const payload: MemberGalleryPhotoRequest = {
-        batchYear: Number(uploadBatchYear),
-        imageUrl: uploadImageUrl.trim(),
-        caption: uploadCaption.trim() || null,
-      };
-      await galleryService.addMemberPhoto(payload);
-      setStatusMessage({ type: "success", text: "Photo uploaded to batch gallery!" });
-      setUploadImageUrl("");
-      setUploadCaption("");
-      await loadYears();
-      setSelectedYear(uploadBatchYear);
-      await loadPhotos(uploadBatchYear);
-    } catch (err) {
-      console.error("Failed to upload batch photo:", err);
-      setStatusMessage({ type: "error", text: "Failed to upload photo." });
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleDeletePhoto = async (id: number) => {
-    const confirm = window.confirm("Are you sure you want to delete this photo?");
-    if (!confirm) return;
-
-    try {
-      await galleryService.deleteMemberPhoto(id);
-      setStatusMessage({ type: "success", text: "Photo deleted." });
-      await loadPhotos(selectedYear);
-      await loadYears();
-    } catch (err) {
-      console.error("Failed to delete photo:", err);
-      setStatusMessage({ type: "error", text: "Failed to delete photo." });
-    }
-  };
+  if (error) {
+    return (
+      <Notice tone="error" title="The events could not be loaded">
+        {error}
+      </Notice>
+    );
+  }
+  if (!events) return <Skeleton className="h-64" />;
+  if (!event || !album) return <Notice title="No events yet">Plan an event first, then its photos go here.</Notice>;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-12">
-      {/* Upload Form (4 cols) */}
-      <div className="lg:col-span-4">
-        <div className="rounded-panel border border-border bg-surface p-5 space-y-4">
-          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <Upload className="size-4 text-primary" />
-            Upload Batch Photo
-          </h3>
-
-          <form onSubmit={handleUploadPhoto} className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">
-                Batch Year <span className="text-bad">*</span>
-              </label>
-              <input
-                type="number"
-                min={2000}
-                max={2100}
-                required
-                value={uploadBatchYear}
-                onChange={(e) => setUploadBatchYear(Number(e.target.value))}
-                className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">
-                Image Source <span className="text-bad">*</span>
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  required
-                  value={uploadImageUrl}
-                  onChange={(e) => setUploadImageUrl(e.target.value)}
-                  className="flex-1 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleOpenCloudinary}
-                  className="rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-fg-muted hover:text-foreground"
-                >
-                  Upload
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">Caption</label>
-              <input
-                type="text"
-                placeholder="e.g. Batch 2024 Welcome Meet"
-                value={uploadCaption}
-                onChange={(e) => setUploadCaption(e.target.value)}
-                className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isUploading}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              {isUploading && <Loader2 className="size-3.5 animate-spin" />}
-              Add to Batch Gallery
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Photos Grid & Year Filter (8 cols) */}
-      <div className="space-y-4 lg:col-span-8">
-        {statusMessage && (
-          <div
-            className={`flex items-center justify-between rounded-panel border p-3 text-xs ${
-              statusMessage.type === "success"
-                ? "border-ok/30 bg-ok/10 text-ok"
-                : "border-bad/30 bg-bad/10 text-bad"
-            }`}
-          >
-            <span>{statusMessage.text}</span>
-            <button onClick={() => setStatusMessage(null)}>
-              <XCircle className="size-4" />
-            </button>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-fg-muted">Select Batch:</span>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-              className="rounded-control border border-border bg-surface-2 px-3 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none"
-            >
-              {availableYears.length === 0 && <option value={selectedYear}>{selectedYear}</option>}
-              {availableYears.map((yr) => (
-                <option key={yr} value={yr}>
-                  Batch {yr}
-                </option>
-              ))}
-            </select>
-          </div>
-          <span className="text-xs text-fg-muted">{photos.length} photos</span>
-        </div>
-
-        {loading ? (
-          <div className="flex h-48 items-center justify-center text-xs text-fg-muted">
-            <Loader2 className="mr-2 size-4 animate-spin text-primary" /> Loading photos...
-          </div>
-        ) : photos.length === 0 ? (
-          <div className="rounded-panel border border-dashed border-border/80 p-8 text-center text-xs text-fg-muted">
-            No photos uploaded for Batch {selectedYear}. Use the upload form on the left.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            {photos.map((photo) => (
-              <div
-                key={photo.id}
-                className="group relative rounded-panel border border-border bg-surface-2 overflow-hidden"
-              >
-                <div className="aspect-video w-full bg-background">
-                  <Image
-                    src={photo.imageUrl}
-                    alt={photo.caption || `Batch ${photo.batchYear}`}
-                    width={320}
-                    height={180}
-                    className="size-full object-cover"
-                  />
-                </div>
-                <div className="p-2.5">
-                  <p className="truncate text-xs font-medium text-foreground">
-                    {photo.caption || `Batch ${photo.batchYear}`}
-                  </p>
-                  <p className="text-xs text-fg-subtle">
-                    {serverDate(photo.uploadedAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <button
-                  onClick={() => handleDeletePhoto(photo.id)}
-                  title="Delete photo"
-                  className="absolute top-2 right-2 rounded-full bg-background p-1.5 text-fg-muted opacity-0 transition-opacity hover:bg-bad hover:text-foreground group-hover:opacity-100"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+    <>
+      <Field label="Event" required className="max-w-xl">
+        <Select value={event.id} onChange={(e) => setChosen(Number(e.target.value))}>
+          {events.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.title}, {formatEventDate(e.eventDate, { day: "numeric", month: "short", year: "numeric" })}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <AlbumEditor key={album.id} album={album} />
+    </>
   );
 }
 
-function EventGalleryManager() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
-  const [photos, setPhotos] = useState<EventPhoto[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [uploadImageUrl, setUploadImageUrl] = useState("");
-  const [uploadCaption, setUploadCaption] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+function BatchPhotos() {
+  const thisYear = new Date().getFullYear();
+  const [years, setYears] = useState<number[] | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
 
   useEffect(() => {
-    eventsService.getAllAdmin().then((list) => {
-      setEvents(list);
-      if (list.length > 0) setSelectedEventId(list[0].id);
-    });
+    let ignore = false;
+    galleryService
+      .getAvailableBatchYears()
+      .then((list) => !ignore && setYears([...list].sort((a, b) => b - a)))
+      .catch(() => !ignore && setYears([]));
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  const loadPhotos = useCallback(async (eventId: number) => {
-    setLoading(true);
+  const year = chosen ?? years?.[0] ?? thisYear;
+  const album = useMemo(() => batchAlbum(year), [year]);
+  if (!years) return <Skeleton className="h-64" />;
+  // A batch with no photos yet can be opened too, to add its first.
+  const choices = [...new Set([...years, year, ...Array.from({ length: 6 }, (_, i) => thisYear + 4 - i)])].sort((a, b) => b - a);
+
+  return (
+    <>
+      <Field label="Batch" hint="The year they joined, as shown on the gallery page." required className="max-w-xs">
+        <Select value={year} onChange={(e) => setChosen(Number(e.target.value))}>
+          {choices.map((y) => (
+            <option key={y} value={y}>
+              {y}
+              {!years.includes(y) && ", no photos yet"}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <AlbumEditor key={album.id} album={album} />
+    </>
+  );
+}
+
+function AlbumEditor({ album }: { album: Album }) {
+  const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [caption, setCaption] = useState("");
+  const [link, setLink] = useState("");
+  const [saving, setSaving] = useState(0);
+  const [confirm, confirmDialog] = useConfirm();
+
+  useEffect(() => {
+    let ignore = false;
+    album
+      .list()
+      .then((list) => !ignore && setPhotos(list))
+      .catch((err) => !ignore && setError(apiErrorMessage(err, "Reload the page to try again.")));
+    return () => {
+      ignore = true;
+    };
+  }, [album]);
+
+  /** Saves one photo and shows it. True when it worked. */
+  const add = async (imageUrl: string) => {
+    setSaving((n) => n + 1);
     try {
-      const data = await eventsService.getEventPhotos(eventId);
-      setPhotos(data);
-    } catch (err) {
-      console.error("Failed to load event photos:", err);
+      const photo = await album.add(imageUrl, caption.trim() || null);
+      setPhotos((list) => [photo, ...(list ?? [])]);
+      return true;
+    } catch {
+      return false;
     } finally {
-      setLoading(false);
+      setSaving((n) => n - 1);
     }
-  }, []);
-
-  useEffect(() => {
-    if (selectedEventId) {
-      loadPhotos(selectedEventId);
-    }
-  }, [selectedEventId, loadPhotos]);
+  };
 
   /**
-   * Uploads several photos in one go.
-   *
-   * Each file is attached to the event the moment it finishes uploading, rather
-   * than collected and saved at the end. A long batch on a slow connection then
-   * keeps whatever succeeded if the tab is closed half way, and one failed file
-   * does not take the rest with it.
-   *
-   * The caption box, if filled, applies to every photo in the batch.
+   * Each file is saved as it finishes uploading rather than all at the end, so a
+   * tab closed half way keeps what got through and one bad file loses only itself.
    */
-  const handleUploadMany = () => {
-    if (!selectedEventId) return;
-    const eventId = selectedEventId;
-    const caption = uploadCaption.trim() || null;
-    let added = 0;
-    let failed = 0;
-
-    setStatusMessage(null);
-    const opened = openUploadWidget({
-      folder: `cpclub/events/${eventId}`,
+  const upload = () => {
+    const saves: Promise<boolean>[] = [];
+    uploadImages({
+      folder: album.folder,
       multiple: true,
       maxFiles: 20,
-      onUpload: (url) => {
-        setIsUploading(true);
-        eventsService
-          .addEventPhoto(eventId, { imageUrl: url, caption })
-          .then(() => {
-            added += 1;
-          })
-          .catch((err) => {
-            failed += 1;
-            console.error("Failed to attach an event photo:", err);
-          })
-          .finally(() => {
-            setIsUploading(false);
-            void loadPhotos(eventId);
-            setStatusMessage(
-              failed === 0
-                ? { type: "success", text: `${added} photo${added === 1 ? "" : "s"} added to the event.` }
-                : { type: "error", text: `${added} added, ${failed} could not be saved. Try those again.` }
-            );
-          });
+      onUpload: (url) => saves.push(add(url)),
+      onClose: async () => {
+        const results = await Promise.all(saves);
+        const failed = results.filter((ok) => !ok).length;
+        const added = results.length - failed;
+        if (added > 0) {
+          toast.success(`${added} ${added === 1 ? "photo" : "photos"} added to ${album.name}.`);
+          setCaption("");
+        }
+        if (failed > 0) toast.error(`${failed} ${failed === 1 ? "photo" : "photos"} could not be saved. Upload ${failed === 1 ? "it" : "those"} again.`);
       },
-      onClose: () => setUploadCaption(""),
+    });
+  };
+
+  const addLink = async () => {
+    if (await add(link.trim())) {
+      toast.success(`Photo added to ${album.name}.`);
+      setLink("");
+      setCaption("");
+    } else {
+      toast.error("Could not add the photo. Check that the link opens an image.");
+    }
+  };
+
+  const remove = (photo: Photo) =>
+    confirm({
+      title: "Delete this photo?",
+      description: `${photo.caption ? `“${photo.caption}” leaves` : "It leaves"} the gallery and cannot be brought back.`,
+      confirmLabel: "Delete photo",
+      failure: "Could not delete the photo.",
+      run: async () => {
+        await album.remove(photo.id);
+        setPhotos((list) => list?.filter((p) => p.id !== photo.id) ?? null);
+        toast.success("The photo was deleted.");
+      },
     });
 
-    if (!opened) {
-      setStatusMessage({
-        type: "error",
-        text: "The uploader has not loaded yet. Reload the page, or paste an image URL below.",
-      });
-    }
-  };
-
-  const handleAddPhoto = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedEventId || !uploadImageUrl) {
-      setStatusMessage({ type: "error", text: "Select an event and provide an image URL." });
-      return;
-    }
-
-    setIsUploading(true);
-    setStatusMessage(null);
-    try {
-      await eventsService.addEventPhoto(selectedEventId, {
-        imageUrl: uploadImageUrl.trim(),
-        caption: uploadCaption.trim() || null,
-      });
-      setStatusMessage({ type: "success", text: "Event photo added!" });
-      setUploadImageUrl("");
-      setUploadCaption("");
-      await loadPhotos(selectedEventId);
-    } catch (err) {
-      console.error("Failed to add event photo:", err);
-      setStatusMessage({ type: "error", text: "Failed to upload event photo." });
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleDeletePhoto = async (photoId: number) => {
-    const confirm = window.confirm("Are you sure you want to delete this event photo?");
-    if (!confirm) return;
-
-    try {
-      await eventsService.deleteEventPhoto(photoId);
-      setStatusMessage({ type: "success", text: "Photo deleted." });
-      if (selectedEventId) await loadPhotos(selectedEventId);
-    } catch (err) {
-      console.error("Failed to delete photo:", err);
-      setStatusMessage({ type: "error", text: "Failed to delete photo." });
-    }
-  };
-
   return (
-    <div className="grid gap-8 lg:grid-cols-12">
-      {/* Upload Form */}
-      <div className="lg:col-span-4">
-        <div className="rounded-panel border border-border bg-surface p-5 space-y-4">
-          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <Upload className="size-4 text-primary" />
-            Add Event Photos
-          </h3>
+    <>
+      <div className="grid gap-5 rounded-panel border border-dashed border-input bg-surface p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <Field label="Caption" hint="Goes on every photo you add next.">
+          <Input maxLength={255} placeholder="Problem discussion after the round" value={caption} onChange={(e) => setCaption(e.target.value)} />
+        </Field>
+        <Button onClick={upload} className="md:mb-6.5">
+          <Upload aria-hidden /> Upload photos
+        </Button>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void addLink();
+          }}
+          className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4 text-meta text-fg-muted md:col-span-2"
+        >
+          <label htmlFor="photo-link">Or use a link to an image</label>
+          <Input id="photo-link" type="url" required placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} className="h-9 flex-1 basis-60" />
+          <Button type="submit" variant="outline" size="sm" disabled={saving > 0}>
+            Add
+          </Button>
+        </form>
+      </div>
 
-          <form onSubmit={handleAddPhoto} className="space-y-3">
-            <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">Select Event</label>
-              <select
-                value={selectedEventId || ""}
-                onChange={(e) => setSelectedEventId(Number(e.target.value))}
-                className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-              >
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>
-                    {ev.title} ({ev.status})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-fg-muted mb-1">
-                Caption <span className="text-fg-subtle">(optional, applies to every photo you pick)</span>
-              </label>
-              <input
-                type="text"
-                maxLength={255}
-                placeholder="e.g. Problem discussion session"
-                value={uploadCaption}
-                onChange={(e) => setUploadCaption(e.target.value)}
-                className="w-full rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleUploadMany}
-              disabled={!selectedEventId}
-              className="flex w-full flex-col items-center gap-1 rounded-panel border border-dashed border-border py-6 text-center transition-colors hover:border-primary disabled:opacity-50"
-            >
-              {isUploading ? (
-                <Loader2 className="size-5 animate-spin text-primary" />
-              ) : (
-                <Upload className="size-5 text-primary" />
-              )}
-              <span className="text-xs font-semibold text-foreground">Upload photos</span>
-              <span className="text-xs text-fg-subtle">Pick up to 20 at once. JPG, PNG or WebP, 5 MB each.</span>
-            </button>
-
-            {/* The fallback for a photo that is already online somewhere. */}
-            <details>
-              <summary className="cursor-pointer text-xs text-fg-muted hover:text-foreground">
-                Or add one by URL
-              </summary>
-              <div className="mt-2 flex gap-2">
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={uploadImageUrl}
-                  onChange={(e) => setUploadImageUrl(e.target.value)}
-                  className="min-w-0 flex-1 rounded-control border border-border bg-surface-2 px-3 py-2 text-xs text-foreground focus:border-primary focus:outline-none"
+      {error ? (
+        <Notice tone="error" title="The photos could not be loaded">
+          {error}
+        </Notice>
+      ) : !photos ? (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[4/3]" />
+          ))}
+        </div>
+      ) : photos.length === 0 && saving === 0 ? (
+        <Notice title="No photos here yet">Up to 20 at a time, as JPG, PNG or WebP, 5 MB each.</Notice>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: saving }, (_, i) => (
+            <li key={`saving-${i}`}>
+              <Skeleton className="aspect-[4/3]" />
+            </li>
+          ))}
+          {photos.map((photo) => (
+            <li key={photo.id} className="group relative animate-in overflow-hidden rounded-panel border border-border bg-surface duration-300 fade-in zoom-in-95">
+              <div className="relative aspect-[4/3] overflow-hidden bg-surface-2">
+                <Image
+                  src={photo.imageUrl}
+                  alt={photo.caption ?? ""}
+                  fill
+                  sizes="(min-width: 1280px) 20vw, (min-width: 768px) 30vw, 50vw"
+                  className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
-                <button
-                  type="submit"
-                  disabled={isUploading || !selectedEventId || !uploadImageUrl}
-                  className="shrink-0 rounded-control bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                >
-                  Add
-                </button>
               </div>
-            </details>
-          </form>
-        </div>
-      </div>
-
-      {/* Photos Grid */}
-      <div className="space-y-4 lg:col-span-8">
-        {statusMessage && (
-          <div
-            className={`flex items-center justify-between rounded-panel border p-3 text-xs ${
-              statusMessage.type === "success"
-                ? "border-ok/30 bg-ok/10 text-ok"
-                : "border-bad/30 bg-bad/10 text-bad"
-            }`}
-          >
-            <span>{statusMessage.text}</span>
-            <button onClick={() => setStatusMessage(null)}>
-              <XCircle className="size-4" />
-            </button>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-foreground">
-            {events.find((e) => e.id === selectedEventId)?.title || "Event Photos"}
-          </span>
-          <span className="text-xs text-fg-muted">{photos.length} photos</span>
-        </div>
-
-        {loading ? (
-          <div className="flex h-48 items-center justify-center text-xs text-fg-muted">
-            <Loader2 className="mr-2 size-4 animate-spin text-primary" /> Loading event photos...
-          </div>
-        ) : photos.length === 0 ? (
-          <div className="rounded-panel border border-dashed border-border/80 p-8 text-center text-xs text-fg-muted">
-            No photos uploaded for this event yet.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            {photos.map((photo) => (
-              <div
-                key={photo.id}
-                className="group relative rounded-panel border border-border bg-surface-2 overflow-hidden"
-              >
-                <div className="aspect-video w-full bg-background">
-                  <Image
-                    src={photo.imageUrl}
-                    alt={photo.caption || "Event photo"}
-                    width={320}
-                    height={180}
-                    className="size-full object-cover"
-                  />
+              <div className="flex items-center gap-2 py-1.5 pr-1.5 pl-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-meta font-medium">{photo.caption || <span className="text-fg-subtle">No caption</span>}</p>
+                  <p className="text-xs text-fg-muted">{formatServerTimestamp(photo.uploadedAt, { day: "numeric", month: "short", year: "numeric" })}</p>
                 </div>
-                <div className="p-2.5">
-                  <p className="truncate text-xs font-medium text-foreground">{photo.caption || "—"}</p>
-                  <p className="text-xs text-fg-subtle">
-                    {serverDate(photo.uploadedAt).toLocaleDateString()}
-                  </p>
-                </div>
-                <button
-                  onClick={() => handleDeletePhoto(photo.id)}
-                  title="Delete photo"
-                  className="absolute top-2 right-2 rounded-full bg-background p-1.5 text-fg-muted opacity-0 transition-opacity hover:bg-bad hover:text-foreground group-hover:opacity-100"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Delete ${photo.caption || "this photo"}`} onClick={() => remove(photo)} className="hover:text-bad">
+                  <Trash2 aria-hidden />
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {confirmDialog}
+    </>
   );
 }

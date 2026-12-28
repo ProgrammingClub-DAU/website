@@ -1,166 +1,103 @@
 "use client";
 
-// One CP Practice Group student, for admins: their activity, ratings, topics,
-// recent work and the admins' private notes. The API refuses everyone else.
-
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import {
-  Activity,
-  ArrowLeft,
-  CalendarDays,
-  Code2,
-  ExternalLink,
-  Loader2,
-  NotebookPen,
-  Save,
-  ShieldAlert,
-  Trash2,
-  Trophy,
-  TrendingUp,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Trash2 } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useAuthStore } from "@/store/auth";
+
+import { AdminBody, Panel, useConfirm } from "@/components/admin/ui";
+import { CountUp } from "@/components/effects/count-up";
+import { CF_COLOR, ChartLegend, ChartTip, DailySolvesChart, LC_COLOR } from "@/components/site/daily-solves-chart";
+import { PageHeader } from "@/components/site/primitives";
+import { RecentSolvesList } from "@/components/site/recent-solves-list";
+import { TopicStrengthChart } from "@/components/site/topic-strength-chart";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill } from "@/components/ui/pill";
+import { toast } from "@/components/ui/toast";
+import { adminHref } from "@/lib/admin-sections";
+import { apiErrorMessage } from "@/lib/api-error";
+import { rankColor, ratingToRank } from "@/lib/cf-ranks";
+import { daysSinceIst, lastActiveText, needsNudge, signed } from "@/lib/cp-group";
 import { cpGroupService } from "@/lib/services/cp-group";
 import { statsService } from "@/lib/services/stats";
-import { apiErrorMessage } from "@/lib/api-error";
-import { TopicStrengthChart } from "@/components/site/topic-strength-chart";
-import { CF_COLOR, ChartLegend, ChartTip, DailySolvesChart, LC_COLOR } from "@/components/site/daily-solves-chart";
-import { RecentSolvesList } from "@/components/site/recent-solves-list";
-import { daysSinceIst, initials, lastActiveText, needsNudge, signed } from "@/lib/cp-group";
-import { timeAgo } from "@/lib/practice";
-import { cn, serverDate } from "@/lib/utils";
+import { cn, formatServerTimestamp, serverDate, timeAgo } from "@/lib/utils";
 import type { CpGroupMemberDetail, TopicStrengthResponse } from "@/types/api";
 
-const BACK_HREF = "/admin?tab=cpGroup";
+const BACK = { href: adminHref("cpGroup"), label: "CP Practice" };
 
+/** One student of the practice group: activity, ratings, topics, and the admins' notes. */
 export default function CpPracticeStudentPage() {
-  const { user, isAuthenticated } = useAuthStore();
-  const isAdmin = isAuthenticated && user?.role === "ROLE_ADMIN";
-  const params = useParams<{ id: string }>();
-  const userId = Number(params.id);
-  const router = useRouter();
-
+  const userId = Number(useParams<{ id: string }>().id);
   const [detail, setDetail] = useState<CpGroupMemberDetail | null>(null);
   const [topics, setTopics] = useState<TopicStrengthResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    if (!isAdmin || !Number.isFinite(userId)) return;
     let ignore = false;
     cpGroupService
       .detail(userId)
-      .then((d) => {
-        if (!ignore) setDetail(d);
-      })
-      .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, "Could not load this student."));
-      });
+      .then((d) => !ignore && setDetail(d))
+      .catch((err) => !ignore && setError(apiErrorMessage(err, "They may have been removed from the group.")));
+    return () => {
+      ignore = true;
+    };
+  }, [userId, version]);
+  useEffect(() => {
+    let ignore = false;
     statsService
       .getTopics(userId)
-      .then((t) => {
-        if (!ignore) setTopics(t);
-      })
+      .then((t) => !ignore && setTopics(t))
       .catch(() => undefined);
     return () => {
       ignore = true;
     };
-  }, [isAdmin, userId, reloadKey]);
+  }, [userId]);
 
-  if (!isAdmin) {
-    return (
-      <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-center">
-        <ShieldAlert className="size-10 text-bad" aria-hidden />
-        <h2 className="text-lg font-bold">Admins only</h2>
-        <p className="max-w-sm text-xs text-fg-muted">This page is only for club administrators.</p>
-        <Link href={isAuthenticated ? "/" : "/login"} className="mt-2 rounded-control bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">
-          {isAuthenticated ? "Go home" : "Sign in"}
-        </Link>
-      </div>
-    );
-  }
-
+  if (detail) return <Student detail={detail} topics={topics} onChanged={() => setVersion((v) => v + 1)} />;
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pt-6 pb-16 sm:px-6">
-      <Link href={BACK_HREF} className="inline-flex items-center gap-1.5 text-sm text-fg-muted hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden />
-        CP Practice Group
-      </Link>
-
-      {error ? (
-        <div role="alert" className="rounded-panel border border-bad/30 bg-bad/10 p-6 text-sm text-bad">
-          {error}
-        </div>
-      ) : !detail ? (
-        <div className="flex items-center justify-center gap-2 py-20 text-sm text-fg-muted">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          Loading student…
-        </div>
-      ) : (
-        <StudentView
-          detail={detail}
-          topics={topics}
-          onChanged={() => setReloadKey((k) => k + 1)}
-          onRemoved={() => router.push(BACK_HREF)}
-        />
-      )}
-    </div>
+    <>
+      <PageHeader algorithm="bfs" title="Student" back={BACK} className="md:pt-8 md:pb-10" />
+      <AdminBody>
+        {error ? (
+          <Notice tone="error" title="This student could not be loaded">
+            {error}
+          </Notice>
+        ) : (
+          <>
+            <Skeleton className="h-32" />
+            <Skeleton className="h-72" />
+          </>
+        )}
+      </AdminBody>
+    </>
   );
 }
 
-function StudentView({
-  detail,
-  topics,
-  onChanged,
-  onRemoved,
-}: {
-  detail: CpGroupMemberDetail;
-  topics: TopicStrengthResponse | null;
-  onChanged: () => void;
-  onRemoved: () => void;
-}) {
+function Student({ detail, topics, onChanged }: { detail: CpGroupMemberDetail; topics: TopicStrengthResponse | null; onChanged: () => void }) {
+  const router = useRouter();
   const s = detail.summary;
   const days = daysSinceIst(s.lastActiveOn);
-  const idle = needsNudge(days);
+  const [confirm, confirmDialog] = useConfirm();
 
-  const [batch, setBatch] = useState(String(s.batchYear));
-  const [savingBatch, setSavingBatch] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const remove = () =>
+    confirm({
+      title: `Remove ${s.name} from the group?`,
+      description: "Your notes about them are deleted. Their account and solves are not touched.",
+      confirmLabel: "Remove",
+      failure: "Could not remove them.",
+      run: async () => {
+        await cpGroupService.remove(s.userId);
+        toast.success(`${s.name} is no longer in the group.`);
+        router.push(BACK.href);
+      },
+    });
 
-  const batchYear = Number(batch);
-  const batchChanged = batchYear !== s.batchYear && Number.isInteger(batchYear) && batchYear >= 2000 && batchYear <= 2100;
-
-  const saveBatch = async () => {
-    setSavingBatch(true);
-    setActionError(null);
-    try {
-      await cpGroupService.update(s.userId, { batchYear });
-      onChanged();
-    } catch (err) {
-      setActionError(apiErrorMessage(err, "Could not change the batch."));
-    } finally {
-      setSavingBatch(false);
-    }
-  };
-
-  const remove = async () => {
-    if (!window.confirm(`Remove ${s.name} from the CP Practice Group? Their notes are deleted too.`)) return;
-    setRemoving(true);
-    setActionError(null);
-    try {
-      await cpGroupService.remove(s.userId);
-      onRemoved();
-    } catch (err) {
-      setActionError(apiErrorMessage(err, "Could not remove the student."));
-      setRemoving(false);
-    }
-  };
-
-  const ratingPoints = useMemo(
+  const ratings = useMemo(
     () =>
       detail.contests
         .filter((c) => c.rated && c.newRating != null)
@@ -175,366 +112,227 @@ function StudentView({
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <section className="relative overflow-hidden rounded-panel border border-border bg-surface p-6">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-primary/10 blur-3xl" />
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
-            <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-primary/30 bg-surface-3 text-lg font-bold text-fg-muted">
-              {s.avatarUrl ? (
-                <Image src={s.avatarUrl} alt="" width={64} height={64} className="size-full object-cover" />
-              ) : (
-                initials(s.name)
-              )}
-            </span>
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl font-bold tracking-tight text-foreground">{s.name}</h1>
-              <p className="truncate text-xs text-fg-muted">{s.email}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                {s.codeforcesHandle && (
-                  <ExternalChip href={`https://codeforces.com/profile/${s.codeforcesHandle}`} label={`CF @${s.codeforcesHandle}`} />
-                )}
-                {s.leetcodeHandle && (
-                  <ExternalChip href={`https://leetcode.com/u/${s.leetcodeHandle}`} label={`LC @${s.leetcodeHandle}`} />
-                )}
-                <Link href={`/profile/${s.userId}`} className="text-primary hover:underline">
-                  Site profile
-                </Link>
-              </div>
-              <p className="mt-2 text-xs text-fg-subtle">
-                In the group since {serverDate(s.addedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                {detail.addedBy && ` · added by ${detail.addedBy}`}
-                {s.profileBatchYear && ` · profile batch ${s.profileBatchYear}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label htmlFor="group-batch" className="block text-xs font-semibold text-fg-muted">
-                Group batch
-              </label>
-              <div className="mt-1 flex items-center gap-2">
-                <input
-                  id="group-batch"
-                  inputMode="numeric"
-                  value={batch}
-                  onChange={(e) => setBatch(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  className="w-24 rounded-control border border-border bg-surface px-3 py-2 tabular-nums text-sm text-foreground focus:border-primary focus:outline-none"
-                />
-                <button
-                  type="button"
-                  disabled={!batchChanged || savingBatch}
-                  onClick={saveBatch}
-                  className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
-                >
-                  {savingBatch ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Save className="size-3.5" aria-hidden />}
-                  Save
-                </button>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={remove}
-              disabled={removing}
-              className="inline-flex items-center gap-1.5 rounded-control border border-bad/40 px-3 py-2 text-xs font-semibold text-bad transition-colors hover:bg-bad/10 disabled:opacity-50"
-            >
-              <Trash2 className="size-3.5" aria-hidden />
-              Remove from group
-            </button>
-          </div>
+    <>
+      <PageHeader
+        algorithm="bfs"
+        back={BACK}
+        title={s.name}
+        description={
+          <>
+            {s.email}. In the group since {formatServerTimestamp(s.addedAt, { day: "numeric", month: "long", year: "numeric" })}
+            {detail.addedBy && `, added by ${detail.addedBy}`}.
+          </>
+        }
+        actions={
+          <Button variant="destructive" onClick={remove}>
+            <Trash2 aria-hidden /> Remove from group
+          </Button>
+        }
+        className="md:pt-8 md:pb-10"
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Avatar src={s.avatarUrl} name={s.name} size={40} />
+          <Pill tone={needsNudge(days) ? "warn" : "ok"}>Active {lastActiveText(days).toLowerCase()}</Pill>
+          {s.codeforcesHandle && <Outside href={`https://codeforces.com/profile/${s.codeforcesHandle}`}>{s.codeforcesHandle} on Codeforces</Outside>}
+          {s.leetcodeHandle && <Outside href={`https://leetcode.com/u/${s.leetcodeHandle}`}>{s.leetcodeHandle} on LeetCode</Outside>}
+          <Button asChild variant="outline" size="xs">
+            <Link href={`/profile/${s.userId}`}>Club profile</Link>
+          </Button>
         </div>
-        {actionError && <p className="relative mt-3 text-xs text-bad">{actionError}</p>}
-      </section>
+      </PageHeader>
 
-      {/* Numbers */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <SolvedTile
-          label="Codeforces solved"
-          color="text-primary"
-          handle={s.codeforcesHandle}
-          week={s.cfSolved7d}
-          month={s.cfSolved30d}
-          all={s.cfSolvedAll}
-        />
-        <SolvedTile
-          label="LeetCode solved"
-          color="text-warn"
-          handle={s.leetcodeHandle}
-          week={s.lcSolved7d}
-          month={s.lcSolved30d}
-          all={s.lcSolvedAll}
-        />
-        <Tile icon={TrendingUp} label="CF rating" value={s.cfRating ?? "—"} change={s.cfRatingChange30d} />
-        <Tile icon={TrendingUp} label="LC rating" value={s.lcRating ?? "—"} change={s.lcRatingChange30d} />
-        <Tile icon={Trophy} label="Contests (30 days)" value={s.contests30d} />
-        <Tile
-          icon={Activity}
-          label="Last active"
-          value={lastActiveText(days)}
-          tone={idle ? "warn" : "good"}
-          small
-        />
-      </section>
+      <AdminBody>
+        <section className="grid gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+          <Solved site="Codeforces" color="text-primary" week={s.codeforcesHandle ? s.cfSolved7d : null} month={s.cfSolved30d} all={s.cfSolvedAll} />
+          <Solved site="LeetCode" color="text-medal" week={s.lcSolved7d} month={s.lcSolved30d} all={s.lcSolvedAll} />
+          <Rating site="Codeforces" rating={s.cfRating} change={s.cfRatingChange30d} color={rankColor(ratingToRank(s.cfRating))} />
+          <Rating site="LeetCode" rating={s.lcRating} change={s.lcRatingChange30d} />
+        </section>
 
-      {/* Activity */}
-      <section className="rounded-panel border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-            <CalendarDays className="size-4 text-primary" aria-hidden />
-            Problems solved, last 30 days
-          </h2>
-          <ChartLegend />
-        </div>
-        <div className="mt-4">
+        <Panel title="Problems solved, last 30 days" action={<ChartLegend />}>
           <DailySolvesChart daily={detail.daily} />
+        </Panel>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Panel title="Rating" action={<ChartLegend />}>
+            {ratings.length === 0 ? (
+              <p className="text-sm text-fg-muted">No rated contests yet.</p>
+            ) : (
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={ratings} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke="var(--hairline)" />
+                    <XAxis
+                      dataKey="t"
+                      type="number"
+                      scale="time"
+                      domain={["dataMin", "dataMax"]}
+                      tickFormatter={(t: number) => new Date(t).toLocaleDateString("en-IN", { month: "short", year: "2-digit" })}
+                      tick={{ fill: "var(--fg-muted)", fontSize: 12 }}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis domain={["auto", "auto"]} tick={{ fill: "var(--fg-muted)", fontSize: 12 }} tickLine={false} axisLine={false} />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const p = payload[0].payload as (typeof ratings)[number];
+                        return (
+                          <ChartTip title={p.name}>
+                            <p>{new Date(p.t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+                            <p>
+                              {p.cf != null ? "Codeforces" : "LeetCode"} {p.cf ?? p.lc}
+                            </p>
+                          </ChartTip>
+                        );
+                      }}
+                    />
+                    <Line dataKey="cf" stroke={CF_COLOR} strokeWidth={2} dot={{ r: 3, fill: CF_COLOR, strokeWidth: 0 }} connectNulls />
+                    <Line dataKey="lc" stroke={LC_COLOR} strokeWidth={2} dot={{ r: 3, fill: LC_COLOR, strokeWidth: 0 }} connectNulls />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Panel>
+          <Notes detail={detail} onSaved={onChanged} />
         </div>
-      </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Rating history */}
-        <section className="rounded-panel border border-border bg-surface p-5">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-              <TrendingUp className="size-4 text-primary" aria-hidden />
-              Rating history
-            </h2>
-            <ChartLegend />
-          </div>
-          {ratingPoints.length === 0 ? (
-            <p className="mt-6 text-center text-sm text-fg-muted">No rated contests yet.</p>
-          ) : (
-            <div className="mt-4 h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={ratingPoints} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="var(--hairline)" />
-                  <XAxis
-                    dataKey="t"
-                    type="number"
-                    scale="time"
-                    domain={["dataMin", "dataMax"]}
-                    tickFormatter={(t: number) => new Date(t).toLocaleDateString("en-IN", { month: "short", year: "2-digit" })}
-                    tick={{ fill: "var(--fg-subtle)", fontSize: 10 }}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis domain={["auto", "auto"]} tick={{ fill: "var(--fg-subtle)", fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    content={({ active, payload }) => {
-                      if (!active || !payload?.length) return null;
-                      const p = payload[0].payload as (typeof ratingPoints)[number];
-                      return (
-                        <ChartTip title={p.name}>
-                          <p>{new Date(p.t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
-                          <p>
-                            {p.cf != null ? "Codeforces" : "LeetCode"}: <strong>{p.cf ?? p.lc}</strong>
-                          </p>
-                        </ChartTip>
-                      );
-                    }}
-                  />
-                  <Line dataKey="cf" stroke={CF_COLOR} strokeWidth={2} dot={{ r: 2 }} connectNulls />
-                  <Line dataKey="lc" stroke={LC_COLOR} strokeWidth={2} dot={{ r: 2 }} connectNulls />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
+        {topics && topics.reason == null && (
+          <Panel>
+            <TopicStrengthChart data={topics} viewer="admin" />
+          </Panel>
+        )}
 
-        <NotesCard detail={detail} onSaved={onChanged} />
-      </div>
-
-      {topics && topics.reason == null && <TopicStrengthChart data={topics} viewer="admin" />}
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-panel border border-border bg-surface p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-            <Code2 className="size-4 text-primary" aria-hidden />
-            Recent Codeforces solves
-          </h2>
-          <div className="mt-3">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Panel title="Latest Codeforces solves">
             <RecentSolvesList solves={detail.recentSolves} />
-          </div>
-        </section>
+          </Panel>
+          <Panel title="Latest contests" description={`${s.contests30d} in the last 30 days.`}>
+            {detail.contests.length === 0 ? (
+              <p className="text-sm text-fg-muted">None on record yet.</p>
+            ) : (
+              <ul className="border-t border-hairline">
+                {detail.contests.slice(0, 12).map((c) => {
+                  const change = c.rated && c.oldRating != null && c.newRating != null ? c.newRating - c.oldRating : null;
+                  return (
+                    <li key={`${c.platform}-${c.contestName}-${c.startedAt}`} className="flex items-center justify-between gap-3 border-b border-hairline py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{c.contestName}</p>
+                        <p className="text-meta text-fg-muted">
+                          {c.platform === "LEETCODE" ? "LeetCode" : "Codeforces"}, {formatServerTimestamp(c.startedAt, { day: "numeric", month: "short", year: "numeric" })}
+                          {c.rank != null && `, rank ${c.rank}`}
+                          {!c.rated && ", unrated"}
+                        </p>
+                      </div>
+                      {change != null && (
+                        <span className={cn("shrink-0 text-sm font-bold tabular-nums", change > 0 ? "text-ok" : change < 0 ? "text-bad" : "text-fg-muted")}>{signed(change)}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </AdminBody>
+      {confirmDialog}
+    </>
+  );
+}
 
-        <section className="rounded-panel border border-border bg-surface p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-            <Trophy className="size-4 text-primary" aria-hidden />
-            Recent contests
-          </h2>
-          {detail.contests.length === 0 ? (
-            <p className="mt-4 text-sm text-fg-muted">No contests on record yet.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-hairline">
-              {detail.contests.slice(0, 12).map((c) => {
-                const change = c.rated && c.oldRating != null && c.newRating != null ? c.newRating - c.oldRating : null;
-                return (
-                  <li key={`${c.platform}-${c.contestName}-${c.startedAt}`} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-foreground">{c.contestName}</p>
-                      <p className="tabular-nums text-xs text-fg-subtle">
-                        <span className={c.platform === "LEETCODE" ? "text-warn" : "text-primary"}>
-                          {c.platform === "LEETCODE" ? "LC" : "CF"}
-                        </span>
-                        {" · "}
-                        {serverDate(c.startedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                        {c.rank != null && ` · rank ${c.rank}`}
-                        {!c.rated && " · unrated"}
-                      </p>
-                    </div>
-                    {change != null && (
-                      <span
-                        className={cn(
-                          "shrink-0 tabular-nums text-sm font-bold",
-                          change > 0 ? "text-ok" : change < 0 ? "text-bad" : "text-fg-muted"
-                        )}
-                      >
-                        {signed(change)}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
+function Outside({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Button asChild variant="outline" size="xs">
+      <a href={href} target="_blank" rel="noopener noreferrer">
+        {children} <ExternalLink className="size-3" aria-hidden />
+      </a>
+    </Button>
+  );
+}
+
+function Solved({ site, color, week, month, all }: { site: string; color: string; week: number | null; month: number | null; all: number | null }) {
+  return (
+    <div className="bg-surface p-5">
+      <p className={cn("text-sm font-semibold", color)}>{site}, last 7 days</p>
+      <p className="mt-1.5 font-heading text-4xl leading-none font-medium tracking-[-0.03em]">{week == null ? "-" : <CountUp value={week} />}</p>
+      <p className="mt-2.5 text-meta text-fg-muted tabular-nums">{week == null ? "No handle, or not tracked yet" : `${month ?? "-"} in 30 days, ${all ?? "-"} in all`}</p>
     </div>
   );
 }
 
-function NotesCard({ detail, onSaved }: { detail: CpGroupMemberDetail; onSaved: () => void }) {
+function Rating({ site, rating, change, color }: { site: string; rating: number | null; change: number | null; color?: string }) {
+  return (
+    <div className="bg-surface p-5">
+      <p className="text-sm font-semibold text-fg-muted">{site} rating</p>
+      <p className="mt-1.5 font-heading text-4xl leading-none font-medium tracking-[-0.03em]" style={{ color }}>
+        {rating == null ? "-" : <CountUp value={rating} />}
+      </p>
+      <p className={cn("mt-2.5 text-meta tabular-nums", !change ? "text-fg-muted" : change > 0 ? "text-ok" : "text-bad")}>
+        {change == null ? "No rated contest in 30 days" : `${signed(change)} in 30 days`}
+      </p>
+    </div>
+  );
+}
+
+/** The group batch and the admins' notes, which the student never sees. */
+function Notes({ detail, onSaved }: { detail: CpGroupMemberDetail; onSaved: () => void }) {
+  const s = detail.summary;
   const [notes, setNotes] = useState(detail.notes ?? "");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const changed = notes.trim() !== (detail.notes ?? "");
+  const [batch, setBatch] = useState(String(s.batchYear));
+  const [busy, setBusy] = useState(false);
+  const batchYear = Number(batch);
+  const patch = {
+    ...(notes.trim() !== (detail.notes ?? "") && { notes }),
+    ...(batchYear !== s.batchYear && { batchYear }),
+  };
 
   const save = async () => {
-    setSaving(true);
-    setMessage(null);
+    if (!(batchYear >= 2000 && batchYear <= 2100)) {
+      toast.error("Enter the batch as a year, like 2029.");
+      return;
+    }
+    setBusy(true);
     try {
-      await cpGroupService.update(detail.summary.userId, { notes });
-      setMessage("Saved.");
+      await cpGroupService.update(s.userId, patch);
+      toast.success("Saved.");
       onSaved();
     } catch (err) {
-      setMessage(apiErrorMessage(err, "Could not save the notes."));
+      toast.error(apiErrorMessage(err, "Could not save."));
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
   return (
-    <section className="flex flex-col rounded-panel border border-border bg-surface p-5">
-      <h2 className="flex items-center gap-2 text-sm font-bold text-foreground">
-        <NotebookPen className="size-4 text-primary" aria-hidden />
-        Admin notes
-      </h2>
-      <p className="mt-1 text-xs text-fg-subtle">Private to admins. The student never sees these.</p>
-      <textarea
-        value={notes}
-        onChange={(e) => setNotes(e.target.value.slice(0, 5000))}
-        rows={7}
-        placeholder="e.g. Strong in greedy, weak in DP. Talked on 12 Nov; aiming for Specialist by March."
-        className="mt-3 w-full flex-1 resize-y rounded-panel border border-border bg-surface p-3 text-sm text-foreground placeholder:text-fg-subtle focus:border-primary focus:outline-none"
-      />
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-fg-subtle">
-          {message ??
-            (detail.notesUpdatedAt
-              ? `Last edited ${timeAgo(serverDate(detail.notesUpdatedAt))}${detail.notesUpdatedBy ? ` by ${detail.notesUpdatedBy}` : ""}`
-              : "No notes yet.")}
-        </p>
-        <button
-          type="button"
-          disabled={!changed || saving}
-          onClick={save}
-          className="inline-flex items-center gap-1.5 rounded-control bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-40"
-        >
-          {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Save className="size-3.5" aria-hidden />}
-          Save notes
-        </button>
-      </div>
-    </section>
-  );
-}
-
-function SolvedTile({
-  label,
-  color,
-  handle,
-  week,
-  month,
-  all,
-}: {
-  label: string;
-  color: string;
-  handle: string | null;
-  week: number | null;
-  month: number | null;
-  all: number | null;
-}) {
-  const show = (v: number | null) => (handle == null || v == null ? "—" : v);
-  return (
-    <div className="rounded-panel border border-border bg-surface p-4">
-      <p className={cn("text-xs font-semibold", color)}>{label}</p>
-      <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">
-        {show(week)}
-        <span className="ml-1 text-xs font-medium text-fg-muted">this week</span>
-      </p>
-      <p className="mt-1 tabular-nums text-xs text-fg-muted">
-        30d <strong className="text-foreground">{show(month)}</strong> · all <strong className="text-foreground">{show(all)}</strong>
-      </p>
-    </div>
-  );
-}
-
-function Tile({
-  icon: Icon,
-  label,
-  value,
-  change,
-  tone,
-  small,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  label: string;
-  value: ReactNode;
-  change?: number | null;
-  tone?: "good" | "warn";
-  small?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-panel border p-4",
-        tone === "warn" ? "border-warn/40 bg-warn/10" : tone === "good" ? "border-ok/30 bg-ok/5" : "border-border bg-surface"
-      )}
-    >
-      <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
-        <Icon className="size-3.5" />
-        {label}
-      </p>
-      <p className={cn("mt-1 tabular-nums font-bold text-foreground", small ? "text-lg" : "text-2xl")}>{value}</p>
-      {change != null && (
-        <p className={cn("mt-0.5 tabular-nums text-xs", change > 0 ? "text-ok" : change < 0 ? "text-bad" : "text-fg-muted")}>
-          {signed(change)} in 30 days
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ExternalChip({ href, label }: { href: string; label: string }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2.5 py-0.5 tabular-nums text-xs text-fg-muted hover:text-foreground"
-    >
-      {label}
-      <ExternalLink className="size-3" aria-hidden />
-    </a>
+    <Panel title="Notes" description="Only admins see these." className="flex flex-col">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        className="flex flex-1 flex-col gap-3"
+      >
+        <Textarea
+          aria-label={`Notes about ${s.name}`}
+          maxLength={5000}
+          placeholder="Strong in greedy, weak in DP. Aiming for Specialist by March."
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className="min-h-36 flex-1"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-meta text-fg-muted">
+            Group batch
+            <Input inputMode="numeric" value={batch} onChange={(e) => setBatch(e.target.value.replace(/\D/g, "").slice(0, 4))} className="h-9 w-20" />
+          </label>
+          <p className="text-meta text-fg-muted">
+            {detail.notesUpdatedAt && `Edited ${timeAgo(detail.notesUpdatedAt)}${detail.notesUpdatedBy ? ` by ${detail.notesUpdatedBy}` : ""}`}
+          </p>
+          <Button type="submit" size="sm" disabled={busy || Object.keys(patch).length === 0} className="ml-auto">
+            {busy ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </form>
+    </Panel>
   );
 }

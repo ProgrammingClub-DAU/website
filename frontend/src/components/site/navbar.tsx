@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ChevronDown, Menu, Search } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
@@ -14,10 +14,9 @@ import { GitHubMark } from "@/components/site/github-mark";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { dashboardService } from "@/lib/services/dashboard";
+import { useFreshRole } from "@/hooks/use-fresh-role";
 import { moreNavItems, primaryNavItems, site, type NavItem } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/store/auth";
 
 const ClubMarkReveal = dynamic(() => import("@/components/site/club-mark-reveal").then((m) => m.ClubMarkReveal), {
   ssr: false,
@@ -42,26 +41,7 @@ function Wordmark() {
 
 export function Navbar() {
   const pathname = usePathname();
-  const { isAuthenticated, user, syncUser } = useAuthStore();
-  const userId = user?.id;
-
-  // Roles change while a member is signed in, and nothing tells this browser.
-  // Reading the profile once per load keeps the menu honest without a sign-out.
-  // A failed read keeps the stored role; the API enforces the real one anyway.
-  useEffect(() => {
-    if (!isAuthenticated || !userId) return;
-    let cancelled = false;
-    dashboardService
-      .getProfile()
-      .then((profile) => {
-        if (cancelled) return;
-        syncUser({ role: profile.role, clubRole: profile.clubRole, avatarUrl: profile.avatarUrl });
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, userId, syncUser]);
+  useFreshRole();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const linkClass = (active: boolean) =>

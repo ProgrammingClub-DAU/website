@@ -1,6 +1,6 @@
 import { PersonRow } from "@/components/site/members-directory";
 import { SectionHeader } from "@/components/site/primitives";
-import { CONTRIBUTOR_PROFILES } from "@/lib/content/members";
+import { SITE_BUILDERS } from "@/lib/content/credits";
 import { site } from "@/lib/site";
 import type { PublicMember } from "@/types/api";
 
@@ -16,17 +16,16 @@ export function WebsiteDeveloperCredits({ creators }: { creators: PublicMember[]
         action={{ href: `${site.github}/website`, label: "View the code on GitHub" }}
       />
       <ul className="mt-6 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
-        {CONTRIBUTOR_PROFILES.map((person) => {
+        {SITE_BUILDERS.map((name) => {
           const account = creators.find(
-            (c) => key(c.name).includes(key(person.name)) || key(person.name).includes(key(c.name))
+            (c) => key(c.name).includes(key(name)) || key(name).includes(key(c.name))
           );
           return (
             <PersonRow
-              key={person.name}
-              name={account?.name ?? person.name}
+              key={name}
+              name={account?.name ?? name}
               avatarUrl={account?.avatarUrl}
               href={account && `/profile/${account.id}`}
-              line={person.role}
               links={account}
             />
           );

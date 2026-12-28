@@ -1,96 +1,62 @@
 "use client";
 
-// The CP Practice Group tab of the admin dashboard: who is in the group, how each
-// student is doing over the last 7 and 30 days, and adding students by batch.
-// Admin-only end to end: the API refuses everyone else.
-
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  ChevronRight,
-  Loader2,
-  Lock,
-  NotebookPen,
-  Plus,
-  Search,
-  Target,
-  Users,
-  Zap,
-} from "lucide-react";
-import apiClient from "@/lib/axios";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, NotebookPen, UserPlus } from "lucide-react";
+
+import { AddStudentsSheet } from "@/components/admin/cp-group-add";
+import { AdminBody, AdminHeader, SearchInput, usePaging } from "@/components/admin/ui";
+import { CountUp } from "@/components/effects/count-up";
+import { Spotlight } from "@/components/effects/spotlight";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Notice, Skeleton } from "@/components/ui/notice";
+import { Pill } from "@/components/ui/pill";
+import { Segmented } from "@/components/ui/segmented";
 import { apiErrorMessage } from "@/lib/api-error";
+import { rankColor, ratingToRank } from "@/lib/cf-ranks";
+import { daysSinceIst, INACTIVE_DAYS, lastActiveText, needsNudge, signed } from "@/lib/cp-group";
 import { cpGroupService } from "@/lib/services/cp-group";
-import { daysSinceIst, initials, lastActiveText, needsNudge, signed } from "@/lib/cp-group";
 import { cn } from "@/lib/utils";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import type { ApiResponse } from "@/store/auth";
 import type { CpGroupMemberRow } from "@/types/api";
 
-type SortKey =
-  | "name"
-  | "batch"
-  | "cf7"
-  | "cf30"
-  | "cfAll"
-  | "lc7"
-  | "lc30"
-  | "lcAll"
-  | "rating"
-  | "contests"
-  | "lastActive";
-type StatusFilter = "all" | "active" | "inactive";
+type SortKey = "name" | "batch" | "cf7" | "cf30" | "cfAll" | "lc7" | "lc30" | "lcAll" | "rating" | "contests" | "lastActive";
+type Show = "all" | "active" | "inactive";
 
 /** The value a column sorts by; missing values sort last either way. */
-function sortValue(row: CpGroupMemberRow, key: SortKey): number | string | null {
-  switch (key) {
-    case "name":
-      return row.name.toLowerCase();
-    case "batch":
-      return row.batchYear;
-    case "cf7":
-      return row.codeforcesHandle ? row.cfSolved7d : null;
-    case "cf30":
-      return row.codeforcesHandle ? row.cfSolved30d : null;
-    case "cfAll":
-      return row.codeforcesHandle ? row.cfSolvedAll : null;
-    case "lc7":
-      return row.lcSolved7d;
-    case "lc30":
-      return row.lcSolved30d;
-    case "lcAll":
-      return row.lcSolvedAll;
-    case "rating":
-      return row.cfRating;
-    case "contests":
-      return row.contests30d;
-    case "lastActive": {
-      const days = daysSinceIst(row.lastActiveOn);
-      return days == null ? null : -days;
-    }
-  }
-}
+const SORT_VALUE: Record<SortKey, (r: CpGroupMemberRow) => number | string | null> = {
+  name: (r) => r.name.toLowerCase(),
+  batch: (r) => r.batchYear,
+  cf7: (r) => (r.codeforcesHandle ? r.cfSolved7d : null),
+  cf30: (r) => (r.codeforcesHandle ? r.cfSolved30d : null),
+  cfAll: (r) => (r.codeforcesHandle ? r.cfSolvedAll : null),
+  lc7: (r) => r.lcSolved7d,
+  lc30: (r) => r.lcSolved30d,
+  lcAll: (r) => r.lcSolvedAll,
+  rating: (r) => r.cfRating,
+  contests: (r) => r.contests30d,
+  lastActive: (r) => {
+    const days = daysSinceIst(r.lastActiveOn);
+    return days == null ? null : -days;
+  },
+};
 
+const isIdle = (r: CpGroupMemberRow) => needsNudge(daysSinceIst(r.lastActiveOn));
+const weekOf = (r: CpGroupMemberRow) => r.cfSolved7d + (r.lcSolved7d ?? 0);
+const hrefOf = (r: CpGroupMemberRow) => `/admin/cp-practice/${r.userId}`;
+
+/**
+ * Who is in the group and how each has done over the last 7 and 30 days.
+ * Admins only, end to end: the API refuses everyone else.
+ */
 export function CpGroupTab() {
-  const router = useRouter();
   const [rows, setRows] = useState<CpGroupMemberRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [batch, setBatch] = useState<number | "all">("all");
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [query, setQuery] = useState("");
+  const [version, setVersion] = useState(0);
+  const [batch, setBatch] = useState("all");
+  const [show, setShow] = useState<Show>("all");
+  const [search, setSearch] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "cf7", desc: true });
   const [adding, setAdding] = useState(false);
 
@@ -98,757 +64,286 @@ export function CpGroupTab() {
     let ignore = false;
     cpGroupService
       .list()
-      .then((list) => {
-        if (!ignore) {
-          setRows(list);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, "Could not load the CP Practice Group."));
-      });
+      .then((list) => !ignore && setRows(list))
+      .catch((err) => !ignore && setError(apiErrorMessage(err, "Reload the page to try again.")));
     return () => {
       ignore = true;
     };
-  }, [reloadKey]);
+  }, [version]);
 
   const batches = useMemo(() => {
     const counts = new Map<number, number>();
-    (rows ?? []).forEach((r) => counts.set(r.batchYear, (counts.get(r.batchYear) ?? 0) + 1));
-    return [...counts.entries()].sort((a, b) => a[0] - b[0]);
+    rows?.forEach((r) => counts.set(r.batchYear, (counts.get(r.batchYear) ?? 0) + 1));
+    return [...counts].sort((a, b) => a[0] - b[0]);
   }, [rows]);
+  // The figures follow the batch picked, so choosing 2029 reads as that batch.
+  const inBatch = useMemo(() => (rows ?? []).filter((r) => batch === "all" || String(r.batchYear) === batch), [rows, batch]);
 
-  // The overview follows the batch picked, so "Batch 2029" reads as that batch.
-  const inBatch = useMemo(
-    () => (rows ?? []).filter((r) => batch === "all" || r.batchYear === batch),
-    [rows, batch]
+  const matching = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const value = SORT_VALUE[sort.key];
+    return inBatch
+      .filter((r) => show === "all" || isIdle(r) === (show === "inactive"))
+      .filter((r) => !q || [r.name, r.email, r.codeforcesHandle, r.leetcodeHandle].some((v) => v?.toLowerCase().includes(q)))
+      .sort((a, b) => {
+        const va = value(a);
+        const vb = value(b);
+        if (va == null || vb == null) return va === vb ? a.name.localeCompare(b.name) : va == null ? 1 : -1;
+        const order = va < vb ? -1 : va > vb ? 1 : a.name.localeCompare(b.name);
+        return sort.desc ? -order : order;
+      });
+  }, [inBatch, show, search, sort]);
+  const { shown, pager } = usePaging(matching, 30, `${batch}|${show}|${search}|${sort.key}|${sort.desc}`);
+  const idle = inBatch.filter(isIdle).length;
+
+  const addButton = (
+    <Button onClick={() => setAdding(true)}>
+      <UserPlus aria-hidden /> Add students
+    </Button>
   );
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const filtered = inBatch.filter((r) => {
-      const idle = needsNudge(daysSinceIst(r.lastActiveOn));
-      if (status === "active" && idle) return false;
-      if (status === "inactive" && !idle) return false;
-      if (!q) return true;
-      return [r.name, r.email, r.codeforcesHandle, r.leetcodeHandle].some((v) => v?.toLowerCase().includes(q));
-    });
-    return filtered.sort((a, b) => {
-      const va = sortValue(a, sort.key);
-      const vb = sortValue(b, sort.key);
-      if (va == null && vb == null) return a.name.localeCompare(b.name);
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      const order = va < vb ? -1 : va > vb ? 1 : a.name.localeCompare(b.name);
-      return sort.desc ? -order : order;
-    });
-  }, [inBatch, status, query, sort]);
-
-  const overview = useMemo(() => {
-    const cfWeek = inBatch.reduce((sum, r) => sum + r.cfSolved7d, 0);
-    const lcWeek = inBatch.reduce((sum, r) => sum + (r.lcSolved7d ?? 0), 0);
-    const idle = inBatch.filter((r) => needsNudge(daysSinceIst(r.lastActiveOn))).length;
-    return { cfWeek, lcWeek, idle, active: inBatch.length - idle };
-  }, [inBatch]);
-
-  const toggleSort = (key: SortKey) =>
-    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "name" && key !== "batch" }));
-
-  if (error) {
-    return (
-      <div role="alert" className="rounded-panel border border-bad/30 bg-bad/10 p-6 text-sm text-bad">
-        {error}
-      </div>
-    );
-  }
-
-  if (!rows) {
-    return (
-      <div className="flex items-center justify-center gap-2 py-20 text-sm text-fg-muted">
-        <Loader2 className="size-4 animate-spin" aria-hidden />
-        Loading the CP Practice Group…
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
-            <Target className="size-5 text-primary" aria-hidden />
-            CP Practice Group
-          </h2>
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-fg-muted">
-            <Lock className="size-3" aria-hidden />
-            Private: only admins can see this group. Students see just a badge on their own profile.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-control bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          <Plus className="size-4" aria-hidden />
-          Add students
-        </button>
-      </div>
-
-      {rows.length === 0 ? (
-        <div className="rounded-panel border border-dashed border-border bg-surface px-6 py-16 text-center">
-          <Users className="mx-auto size-10 text-fg-subtle" aria-hidden />
-          <p className="mt-3 text-base font-semibold text-foreground">No students in the group yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-fg-muted">
-            Add the students who are serious about CP, batch by batch. You&apos;ll see their solves for the
-            last week, the last month and overall, on Codeforces and LeetCode.
-          </p>
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="mt-5 inline-flex items-center gap-2 rounded-control bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-          >
-            <Plus className="size-4" aria-hidden />
-            Add students
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Batch picker */}
-          <div className="flex flex-wrap items-center gap-2">
-            <BatchPill active={batch === "all"} onClick={() => setBatch("all")} label="All batches" count={rows.length} />
-            {batches.map(([year, count]) => (
-              <BatchPill key={year} active={batch === year} onClick={() => setBatch(year)} label={`Batch ${year}`} count={count} />
-            ))}
-          </div>
-
-          {/* Overview */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard
-              icon={Users}
-              label={batch === "all" ? "Students" : `Batch ${batch}`}
-              value={inBatch.length}
-              hint={batch === "all" ? `${batches.length} batch${batches.length === 1 ? "" : "es"}` : "in this batch"}
-            />
-            <StatCard
-              icon={Zap}
-              label="Solved this week"
-              value={overview.cfWeek + overview.lcWeek}
-              hint={`CF ${overview.cfWeek} · LC ${overview.lcWeek}`}
-            />
-            <StatCard
-              icon={Activity}
-              label="Active this week"
-              value={`${overview.active}/${inBatch.length}`}
-              hint={
-                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2">
-                  <span
-                    className="block h-full rounded-full bg-ok"
-                    style={{ width: `${inBatch.length ? (overview.active / inBatch.length) * 100 : 0}%` }}
-                  />
-                </span>
-              }
-            />
-            <button
-              type="button"
-              onClick={() => setStatus(status === "inactive" ? "all" : "inactive")}
-              className={cn(
-                "rounded-panel border p-4 text-left transition-colors",
-                overview.idle > 0
-                  ? "border-warn/40 bg-warn/10 hover:bg-warn/15"
-                  : "border-border bg-surface hover:bg-surface-2"
-              )}
-            >
-              <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
-                <AlertTriangle className={cn("size-3.5", overview.idle > 0 && "text-warn")} aria-hidden />
-                Need a nudge
-              </p>
-              <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">{overview.idle}</p>
-              <p className="mt-0.5 text-xs text-fg-muted">
-                {status === "inactive" ? "Showing them · click to show all" : "No activity in 7+ days · click to show"}
-              </p>
-            </button>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex rounded-control border border-border bg-surface-2 p-1 text-xs font-medium">
-              {(["all", "active", "inactive"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setStatus(s)}
-                  className={cn(
-                    "rounded-[6px] px-3 py-1.5 transition-colors",
-                    status === s ? "bg-surface text-foreground" : "text-fg-muted hover:text-foreground"
-                  )}
-                >
-                  {s === "inactive" ? "Need a nudge" : s === "active" ? "Active" : "Everyone"}
-                </button>
-              ))}
-            </div>
-            <label className="relative block w-full sm:max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
-              <span className="sr-only">Search students</span>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search name, email or handle"
-                className="w-full rounded-control border border-border bg-surface py-2 pr-3 pl-9 text-sm text-foreground placeholder:text-fg-subtle focus:border-primary focus:outline-none"
+    <>
+      <AdminHeader tab="cpGroup" actions={addButton} />
+      <AdminBody>
+        {error ? (
+          <Notice tone="error" title="The group could not be loaded">
+            {error}
+          </Notice>
+        ) : !rows ? (
+          <>
+            <Skeleton className="h-56" />
+            <Skeleton className="h-96" />
+          </>
+        ) : rows.length === 0 ? (
+          <Notice title="Nobody is in the group yet" action={addButton}>
+            Add the students who are serious about CP, batch by batch. You will see what they solve each week on Codeforces and
+            LeetCode. Only admins can see the group; a student sees a badge on their own profile.
+          </Notice>
+        ) : (
+          <>
+            {batches.length > 1 && (
+              <Segmented
+                label="Batch"
+                value={batch}
+                onChange={setBatch}
+                options={[
+                  { value: "all", label: "All batches", count: rows.length },
+                  ...batches.map(([year, count]) => ({ value: String(year), label: year, count })),
+                ]}
               />
-            </label>
-          </div>
-
-          {/* Phones: a card per student. The table needs a wide screen. */}
-          <ul className="space-y-3 md:hidden">
-            {shown.length === 0 ? (
-              <li className="rounded-panel border border-border bg-surface px-4 py-10 text-center text-sm text-fg-muted">
-                No students match these filters.
-              </li>
-            ) : (
-              shown.map((r) => <StudentCard key={r.userId} row={r} />)
             )}
-          </ul>
+            <Week rows={inBatch} />
 
-          {/* Table */}
-          <div className="hidden overflow-x-auto rounded-panel border border-border bg-surface md:block">
-            <table className="w-full min-w-[980px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-fg-muted">
-                  <th rowSpan={2} className="px-4 py-2 text-left font-medium">
-                    <SortButton k="name" sort={sort} onSort={toggleSort}>Student</SortButton>
-                  </th>
-                  <th rowSpan={2} className="px-2 py-2 text-left font-medium">
-                    <SortButton k="batch" sort={sort} onSort={toggleSort}>Batch</SortButton>
-                  </th>
-                  <th colSpan={3} className="border-l border-border px-2 pt-2 text-center font-semibold text-primary">
-                    Codeforces solved
-                  </th>
-                  <th colSpan={3} className="border-l border-border px-2 pt-2 text-center font-semibold text-warn">
-                    LeetCode solved
-                  </th>
-                  <th rowSpan={2} className="border-l border-border px-3 py-2 text-left font-medium">
-                    <SortButton k="rating" sort={sort} onSort={toggleSort}>Rating · 30d</SortButton>
-                  </th>
-                  <th rowSpan={2} className="px-2 py-2 text-right font-medium">
-                    <SortButton k="contests" sort={sort} onSort={toggleSort}>Contests 30d</SortButton>
-                  </th>
-                  <th rowSpan={2} className="px-3 py-2 text-left font-medium">
-                    <SortButton k="lastActive" sort={sort} onSort={toggleSort}>Last active</SortButton>
-                  </th>
-                  <th rowSpan={2} aria-label="Open" />
-                </tr>
-                <tr className="border-b border-border text-xs text-fg-muted">
-                  {(["cf7", "cf30", "cfAll", "lc7", "lc30", "lcAll"] as const).map((k, i) => (
-                    <th key={k} className={cn("px-2 pb-2 text-right font-medium", i % 3 === 0 && "border-l border-border")}>
-                      <SortButton k={k} sort={sort} onSort={toggleSort} align="right">
-                        {k.endsWith("7") ? "7d" : k.endsWith("30") ? "30d" : "All"}
-                      </SortButton>
-                    </th>
+            <div className="flex flex-wrap items-center gap-3">
+              <Segmented
+                label="Who to show"
+                value={show}
+                onChange={setShow}
+                options={[
+                  { value: "all", label: "Everyone", count: inBatch.length },
+                  { value: "active", label: "Active", count: inBatch.length - idle },
+                  { value: "inactive", label: "Need a nudge", count: idle },
+                ]}
+              />
+              <SearchInput value={search} onChange={setSearch} label="Name, email or handle" className="sm:ml-auto" />
+            </div>
+
+            {matching.length === 0 ? (
+              <Notice title="Nobody matches">Try another batch, or part of a name.</Notice>
+            ) : (
+              <>
+                <ul className="space-y-3 lg:hidden">
+                  {shown.map((r) => (
+                    <StudentCard key={r.userId} row={r} />
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shown.length === 0 ? (
-                  <tr>
-                    <td colSpan={13} className="px-4 py-12 text-center text-sm text-fg-muted">
-                      No students match these filters.
-                    </td>
-                  </tr>
-                ) : (
-                  shown.map((r) => {
-                    const days = daysSinceIst(r.lastActiveOn);
-                    const idle = needsNudge(days);
-                    const href = `/admin/cp-practice/${r.userId}`;
-                    return (
-                      <tr
-                        key={r.userId}
-                        onClick={() => router.push(href)}
-                        className="cursor-pointer border-b border-hairline transition-colors last:border-0 hover:bg-surface-2"
-                      >
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <Avatar name={r.name} url={r.avatarUrl} />
-                            <div className="min-w-0">
-                              <Link
-                                href={href}
-                                onClick={(e) => e.stopPropagation()}
-                                className="flex items-center gap-1.5 font-semibold text-foreground hover:text-primary"
-                              >
-                                <span className="truncate">{r.name}</span>
-                                {r.hasNotes && <NotebookPen className="size-3 shrink-0 text-fg-subtle" aria-label="Has notes" />}
-                              </Link>
-                              <p className="truncate tabular-nums text-xs text-fg-subtle">
-                                {r.codeforcesHandle ? `CF @${r.codeforcesHandle}` : "No CF"}
-                                {" · "}
-                                {r.leetcodeHandle ? `LC @${r.leetcodeHandle}` : "No LC"}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-2 py-3">
-                          <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 tabular-nums text-xs font-semibold text-primary">
-                            {r.batchYear}
-                          </span>
-                        </td>
-                        <Num value={r.codeforcesHandle ? r.cfSolved7d : null} strong border />
-                        <Num value={r.codeforcesHandle ? r.cfSolved30d : null} />
-                        <Num value={r.codeforcesHandle ? r.cfSolvedAll : null} muted />
-                        <Num value={r.lcSolved7d} strong border />
-                        <Num value={r.lcSolved30d} />
-                        <Num value={r.lcSolvedAll} muted />
-                        <td className="border-l border-hairline px-3 py-3 tabular-nums text-xs">
-                          <RatingLine label="CF" rating={r.cfRating} change={r.cfRatingChange30d} />
-                          <RatingLine label="LC" rating={r.lcRating} change={r.lcRatingChange30d} />
-                        </td>
-                        <td className="px-2 py-3 text-right tabular-nums text-foreground">{r.contests30d}</td>
-                        <td className="px-3 py-3">
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-                              idle
-                                ? "bg-warn/15 text-warn"
-                                : "bg-ok/15 text-ok"
-                            )}
-                          >
-                            <span className={cn("size-1.5 rounded-full", idle ? "bg-warn" : "bg-ok")} />
-                            {lastActiveText(days)}
-                          </span>
-                        </td>
-                        <td className="pr-3 text-fg-subtle">
-                          <ChevronRight className="size-4" aria-hidden />
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-fg-subtle">
-            Codeforces counts distinct problems from regular contests (no gym). LeetCode counts the rise in
-            each student&apos;s total since that day; &quot;—&quot; means no handle, or tracking doesn&apos;t
-            reach back that far yet. Click a student for their full page.
-          </p>
-        </>
-      )}
+                </ul>
+                <StudentTable rows={shown} sort={sort} onSort={(key) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "name" && key !== "batch" }))} />
+              </>
+            )}
+            {pager}
+            <p className="max-w-[80ch] text-meta text-fg-muted">
+              Codeforces counts different problems from regular contests, without gyms. LeetCode counts the rise in a
+              student&apos;s total, and shows a dash without a handle or before tracking began. Only admins see this page.
+            </p>
+          </>
+        )}
+      </AdminBody>
+      {adding && <AddStudentsSheet members={rows ?? []} batches={batches.map(([year]) => year)} onClose={() => setAdding(false)} onAdded={() => setVersion((v) => v + 1)} />}
+    </>
+  );
+}
 
-      <AddStudentsSheet
-        open={adding}
-        onOpenChange={setAdding}
-        members={rows}
-        batches={batches.map(([year]) => year)}
-        onDone={() => setReloadKey((k) => k + 1)}
-      />
+/** The week in one picture: a square for each student, brighter the more they solved. */
+function Week({ rows }: { rows: CpGroupMemberRow[] }) {
+  const total = rows.reduce((sum, r) => sum + weekOf(r), 0);
+  const cf = rows.reduce((sum, r) => sum + r.cfSolved7d, 0);
+  const most = Math.max(1, ...rows.map(weekOf));
+  const ordered = [...rows].sort((a, b) => weekOf(b) - weekOf(a) || a.name.localeCompare(b.name));
+  const idle = rows.filter(isIdle).length;
+  return (
+    <Spotlight className="grid gap-x-12 gap-y-6 rounded-panel border border-border bg-surface p-5 md:grid-cols-[auto_minmax(0,1fr)] md:p-7">
+      <div>
+        <p className="text-sm font-semibold text-fg-muted">Solved in the last 7 days</p>
+        <p className="mt-1 font-heading text-6xl leading-none font-medium tracking-[-0.04em]">
+          <CountUp value={total} />
+        </p>
+        <p className="mt-3 text-meta text-fg-muted tabular-nums">
+          {cf} on Codeforces, {total - cf} on LeetCode
+        </p>
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-fg-muted">
+          {rows.length - idle} of {rows.length} active
+          {idle > 0 && <span className="text-warn">, {idle} quiet for {INACTIVE_DAYS} days or more</span>}
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {ordered.map((r) => {
+            const solved = weekOf(r);
+            return (
+              <li key={r.userId}>
+                <Link
+                  href={hrefOf(r)}
+                  prefetch={false}
+                  title={`${r.name}: ${solved} this week, active ${lastActiveText(daysSinceIst(r.lastActiveOn)).toLowerCase()}`}
+                  className={cn("block size-6 rounded-sm transition-transform duration-150 hover:scale-125", isIdle(r) && "border border-warn/70")}
+                  style={isIdle(r) ? undefined : { background: `color-mix(in srgb, var(--primary) ${Math.round(18 + (solved / most) * 82)}%, var(--surface-3))` }}
+                >
+                  <span className="sr-only">{r.name}, {solved} solved</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-3 text-xs text-fg-subtle">A square is a student. The brighter, the more solved; an empty one has gone quiet.</p>
+      </div>
+    </Spotlight>
+  );
+}
+
+function StudentTable({ rows, sort, onSort }: { rows: CpGroupMemberRow[]; sort: { key: SortKey; desc: boolean }; onSort: (key: SortKey) => void }) {
+  const router = useRouter();
+  const head = (key: SortKey, label: ReactNode, right = false) => (
+    <button
+      type="button"
+      onClick={() => onSort(key)}
+      className={cn("inline-flex items-center gap-1 rounded-sm hover:text-foreground", right && "flex-row-reverse", sort.key === key && "text-foreground")}
+    >
+      {label}
+      {sort.key === key && (sort.desc ? <ArrowDown className="size-3" aria-hidden /> : <ArrowUp className="size-3" aria-hidden />)}
+    </button>
+  );
+  const ariaSort = (key: SortKey) => (sort.key === key ? (sort.desc ? ("descending" as const) : ("ascending" as const)) : undefined);
+  const counts: { key: SortKey; label: string }[] = [
+    { key: "cf7", label: "7 days" },
+    { key: "cf30", label: "30 days" },
+    { key: "cfAll", label: "All" },
+    { key: "lc7", label: "7 days" },
+    { key: "lc30", label: "30 days" },
+    { key: "lcAll", label: "All" },
+  ];
+  return (
+    <div className="hidden overflow-x-auto rounded-panel border border-border bg-surface lg:block">
+      <table className="w-full min-w-[60rem] text-sm">
+        <thead className="text-meta text-fg-muted">
+          <tr>
+            <th rowSpan={2} aria-sort={ariaSort("name")} className="px-4 text-left font-semibold">{head("name", "Student")}</th>
+            <th rowSpan={2} aria-sort={ariaSort("batch")} className="px-2 text-left font-semibold">{head("batch", "Batch")}</th>
+            <th colSpan={3} className="border-l border-hairline px-2 pt-2.5 text-center font-semibold text-primary">Codeforces</th>
+            <th colSpan={3} className="border-l border-hairline px-2 pt-2.5 text-center font-semibold text-medal">LeetCode</th>
+            <th rowSpan={2} aria-sort={ariaSort("rating")} className="border-l border-hairline px-3 text-left font-semibold">{head("rating", "Rating, 30 days")}</th>
+            <th rowSpan={2} aria-sort={ariaSort("contests")} className="px-2 text-right font-semibold">{head("contests", "Contests", true)}</th>
+            <th rowSpan={2} aria-sort={ariaSort("lastActive")} className="px-4 text-left font-semibold">{head("lastActive", "Last active")}</th>
+          </tr>
+          <tr>
+            {counts.map(({ key, label }, i) => (
+              <th key={key} aria-sort={ariaSort(key)} className={cn("px-2 pt-1 pb-2.5 text-right font-medium", i % 3 === 0 && "border-l border-hairline")}>
+                {head(key, label, true)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const days = daysSinceIst(r.lastActiveOn);
+            return (
+              <tr key={r.userId} onClick={() => router.push(hrefOf(r))} className="cursor-pointer border-t border-hairline transition-colors hover:bg-surface-2">
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-3">
+                    <Avatar src={r.avatarUrl} name={r.name} size={32} />
+                    <div className="min-w-0">
+                      <Link href={hrefOf(r)} prefetch={false} onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5 font-semibold underline-offset-4 hover:underline">
+                        <span className="truncate">{r.name}</span>
+                        {r.hasNotes && <NotebookPen className="size-3.5 shrink-0 text-fg-muted" aria-label="Has notes" />}
+                      </Link>
+                      <p className="truncate text-meta text-fg-muted">{r.codeforcesHandle ?? "No Codeforces"}</p>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-2 tabular-nums">{r.batchYear}</td>
+                {counts.map(({ key }, i) => (
+                  <td key={key} className={cn("px-2 text-right tabular-nums", i % 3 === 0 ? "border-l border-hairline font-bold" : i % 3 === 2 && "text-fg-muted")}>
+                    {SORT_VALUE[key](r) ?? <span className="text-fg-subtle">-</span>}
+                  </td>
+                ))}
+                <td className="border-l border-hairline px-3 text-meta whitespace-nowrap tabular-nums">
+                  <Rating site="CF" rating={r.cfRating} change={r.cfRatingChange30d} color={rankColor(ratingToRank(r.cfRating))} />
+                  <Rating site="LC" rating={r.lcRating} change={r.lcRatingChange30d} />
+                </td>
+                <td className="px-2 text-right tabular-nums">{r.contests30d}</td>
+                <td className="px-4">
+                  <Pill tone={needsNudge(days) ? "warn" : "ok"}>{lastActiveText(days)}</Pill>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
+  );
+}
+
+function Rating({ site, rating, change, color }: { site: string; rating: number | null; change: number | null; color?: string }) {
+  if (rating == null) return null;
+  return (
+    <p>
+      <span className="text-fg-muted">{site} </span>
+      <span className="font-semibold" style={{ color }}>
+        {rating}
+      </span>
+      {!!change && <span className={cn("ml-1.5", change > 0 ? "text-ok" : "text-bad")}>{signed(change)}</span>}
+    </p>
   );
 }
 
 /** A student on a phone: the same numbers as a table row, stacked. */
 function StudentCard({ row: r }: { row: CpGroupMemberRow }) {
   const days = daysSinceIst(r.lastActiveOn);
-  const idle = needsNudge(days);
-  const cell = (label: string, value: number | null) => (
-    <span className="flex flex-col items-center">
-      <span className="tabular-nums text-base font-bold text-foreground">{value ?? "—"}</span>
-      <span className="text-xs text-fg-subtle">{label}</span>
-    </span>
+  const site = (name: string, color: string, week: SortKey, month: SortKey, all: SortKey) => (
+    <p className="text-meta text-fg-muted tabular-nums">
+      <span className={cn("block font-semibold", color)}>{name}</span>
+      <span className="font-heading text-2xl font-medium text-foreground">{SORT_VALUE[week](r) ?? "-"}</span> this week
+      <span className="block">
+        {SORT_VALUE[month](r) ?? "-"} in 30 days, {SORT_VALUE[all](r) ?? "-"} in all
+      </span>
+    </p>
   );
   return (
     <li>
-      <Link href={`/admin/cp-practice/${r.userId}`} className="block rounded-panel border border-border bg-surface p-4 transition-colors hover:bg-surface-2">
+      <Link href={hrefOf(r)} prefetch={false} className="block rounded-panel border border-border bg-surface p-4">
         <div className="flex items-center gap-3">
-          <Avatar name={r.name} url={r.avatarUrl} />
+          <Avatar src={r.avatarUrl} name={r.name} size={40} />
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 truncate font-semibold text-foreground">
-              {r.name}
-              {r.hasNotes && <NotebookPen className="size-3 shrink-0 text-fg-subtle" aria-label="Has notes" />}
-            </p>
-            <p className="text-xs text-fg-subtle">
-              Batch {r.batchYear} · {r.contests30d} contest{r.contests30d === 1 ? "" : "s"} in 30d
-            </p>
+            <p className="truncate text-sm font-semibold">{r.name}</p>
+            <p className="text-meta text-fg-muted">Batch {r.batchYear}</p>
           </div>
-          <span
-            className={cn(
-              "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
-              idle ? "bg-warn/15 text-warn" : "bg-ok/15 text-ok"
-            )}
-          >
-            {lastActiveText(days)}
-          </span>
+          <Pill tone={needsNudge(days) ? "warn" : "ok"}>{lastActiveText(days)}</Pill>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="rounded-panel bg-primary/5 p-2">
-            <p className="mb-1 text-center text-xs font-semibold text-primary">Codeforces</p>
-            <div className="grid grid-cols-3">
-              {cell("7d", r.codeforcesHandle ? r.cfSolved7d : null)}
-              {cell("30d", r.codeforcesHandle ? r.cfSolved30d : null)}
-              {cell("All", r.codeforcesHandle ? r.cfSolvedAll : null)}
-            </div>
-          </div>
-          <div className="rounded-panel bg-warn/5 p-2">
-            <p className="mb-1 text-center text-xs font-semibold text-warn">LeetCode</p>
-            <div className="grid grid-cols-3">
-              {cell("7d", r.lcSolved7d)}
-              {cell("30d", r.lcSolved30d)}
-              {cell("All", r.lcSolvedAll)}
-            </div>
-          </div>
+        <div className="mt-4 grid grid-cols-2 gap-4">
+          {site("Codeforces", "text-primary", "cf7", "cf30", "cfAll")}
+          {site("LeetCode", "text-medal", "lc7", "lc30", "lcAll")}
         </div>
       </Link>
     </li>
-  );
-}
-
-function BatchPill({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-        active
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-border bg-surface-2 text-fg-muted hover:text-foreground"
-      )}
-    >
-      {label}
-      <span className={cn("rounded-full px-1.5 tabular-nums text-xs", active ? "bg-primary-foreground/20" : "bg-surface-2")}>
-        {count}
-      </span>
-    </button>
-  );
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  label: string;
-  value: number | string;
-  hint: ReactNode;
-}) {
-  return (
-    <div className="rounded-panel border border-border bg-surface p-4">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
-        <Icon className="size-3.5 text-primary" />
-        {label}
-      </p>
-      <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">{value}</p>
-      <div className="mt-0.5 text-xs text-fg-muted">{hint}</div>
-    </div>
-  );
-}
-
-function SortButton({
-  k,
-  sort,
-  onSort,
-  align,
-  children,
-}: {
-  k: SortKey;
-  sort: { key: SortKey; desc: boolean };
-  onSort: (key: SortKey) => void;
-  align?: "right";
-  children: ReactNode;
-}) {
-  const active = sort.key === k;
-  return (
-    <button
-      type="button"
-      onClick={() => onSort(k)}
-      className={cn(
-        "inline-flex items-center gap-1 transition-colors hover:text-foreground",
-        align === "right" && "flex-row-reverse",
-        active && "text-foreground"
-      )}
-    >
-      {children}
-      {active && (sort.desc ? <ArrowDown className="size-3" aria-hidden /> : <ArrowUp className="size-3" aria-hidden />)}
-    </button>
-  );
-}
-
-function Num({ value, strong, muted, border }: { value: number | null; strong?: boolean; muted?: boolean; border?: boolean }) {
-  return (
-    <td
-      className={cn(
-        "px-2 py-3 text-right tabular-nums",
-        border && "border-l border-hairline",
-        strong ? "font-bold text-foreground" : muted ? "text-fg-subtle" : "text-fg-muted"
-      )}
-    >
-      {value == null ? "—" : value}
-    </td>
-  );
-}
-
-function RatingLine({ label, rating, change }: { label: string; rating: number | null; change: number | null }) {
-  if (rating == null) return null;
-  return (
-    <p className="whitespace-nowrap">
-      <span className="text-fg-subtle">{label} </span>
-      <span className="font-semibold text-foreground">{rating}</span>
-      {change != null && change !== 0 && (
-        <span className={cn("ml-1", change > 0 ? "text-ok" : "text-bad")}>
-          {signed(change)}
-        </span>
-      )}
-    </p>
-  );
-}
-
-function Avatar({ name, url }: { name: string; url: string | null }) {
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-3 text-xs font-bold text-fg-muted">
-      {url ? <Image src={url} alt="" width={36} height={36} className="size-full object-cover" /> : initials(name)}
-    </span>
-  );
-}
-
-interface SiteUser {
-  id: number;
-  name: string;
-  email: string;
-  avatarUrl: string | null;
-  codeforcesHandle: string | null;
-  batchYear: number | null;
-}
-
-/** The slide-over for adding students to a batch of the group. */
-function AddStudentsSheet({
-  open,
-  onOpenChange,
-  members,
-  batches,
-  onDone,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  members: CpGroupMemberRow[] | null;
-  batches: number[];
-  onDone: () => void;
-}) {
-  const [users, setUsers] = useState<SiteUser[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [groupBatch, setGroupBatch] = useState("");
-  const [profileBatch, setProfileBatch] = useState<string>("any");
-  const [search, setSearch] = useState("");
-  const [hideMembers, setHideMembers] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open || users) return;
-    let ignore = false;
-    apiClient
-      .get<ApiResponse<SiteUser[]>>("/api/users/all")
-      .then((res) => {
-        if (!ignore) setUsers(res.data.data);
-      })
-      .catch((err) => {
-        if (!ignore) setLoadError(apiErrorMessage(err, "Could not load students."));
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [open, users]);
-
-  const memberBatch = useMemo(() => new Map((members ?? []).map((m) => [m.userId, m.batchYear])), [members]);
-  const profileBatches = useMemo(
-    () => [...new Set((users ?? []).map((u) => u.batchYear).filter((y): y is number => y != null))].sort(),
-    [users]
-  );
-
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (users ?? [])
-      .filter((u) => !(hideMembers && memberBatch.has(u.id)))
-      .filter((u) => profileBatch === "any" || String(u.batchYear ?? "") === profileBatch)
-      .filter((u) => !q || [u.name, u.email, u.codeforcesHandle].some((v) => v?.toLowerCase().includes(q)))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [users, search, hideMembers, memberBatch, profileBatch]);
-
-  const year = Number(groupBatch);
-  const validYear = Number.isInteger(year) && year >= 2000 && year <= 2100;
-  const allVisibleSelected = visible.length > 0 && visible.every((u) => selected.has(u.id));
-
-  const toggle = (id: number) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  const toggleAllVisible = () =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      visible.forEach((u) => (allVisibleSelected ? next.delete(u.id) : next.add(u.id)));
-      return next;
-    });
-
-  const submit = async () => {
-    if (!validYear || selected.size === 0) return;
-    setSaving(true);
-    setResult(null);
-    try {
-      const { added, moved } = await cpGroupService.add([...selected], year);
-      setResult(
-        `Added ${added} to batch ${year}` + (moved ? `, moved ${moved} already in the group.` : ".")
-      );
-      setSelected(new Set());
-      onDone();
-    } catch (err) {
-      setResult(apiErrorMessage(err, "Could not add the students."));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) setResult(null);
-      }}
-    >
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
-        <SheetHeader className="border-b border-border p-5">
-          <SheetTitle>Add students to the group</SheetTitle>
-          <SheetDescription>
-            Pick students, choose their group batch, and add them. A student already in the group moves to the
-            batch you choose.
-          </SheetDescription>
-        </SheetHeader>
-
-        <div className="space-y-4 border-b border-border p-5">
-          <div>
-            <label htmlFor="cp-batch" className="text-xs font-semibold text-foreground">
-              Group batch
-            </label>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <input
-                id="cp-batch"
-                inputMode="numeric"
-                value={groupBatch}
-                onChange={(e) => setGroupBatch(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                placeholder="e.g. 2029"
-                className="w-28 rounded-control border border-border bg-surface px-3 py-2 tabular-nums text-sm text-foreground focus:border-primary focus:outline-none"
-              />
-              {batches.map((b) => (
-                <button
-                  key={b}
-                  type="button"
-                  onClick={() => setGroupBatch(String(b))}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 tabular-nums text-xs",
-                    groupBatch === String(b)
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border text-fg-muted hover:text-foreground"
-                  )}
-                >
-                  {b}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
-              <span className="sr-only">Search students</span>
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, email, handle"
-                className="w-full rounded-control border border-border bg-surface py-2 pr-3 pl-9 text-sm text-foreground focus:border-primary focus:outline-none"
-              />
-            </label>
-            <select
-              value={profileBatch}
-              onChange={(e) => setProfileBatch(e.target.value)}
-              aria-label="Profile batch"
-              className="rounded-control border border-border bg-surface px-2 py-2 text-sm text-foreground"
-            >
-              <option value="any">Any profile batch</option>
-              {profileBatches.map((y) => (
-                <option key={y} value={String(y)}>
-                  Profile batch {y}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center justify-between text-xs text-fg-muted">
-            <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={hideMembers} onChange={(e) => setHideMembers(e.target.checked)} />
-              Hide students already in the group
-            </label>
-            <button type="button" onClick={toggleAllVisible} className="font-semibold text-primary hover:underline">
-              {allVisibleSelected ? "Clear shown" : `Select all shown (${visible.length})`}
-            </button>
-          </div>
-        </div>
-
-        <ul className="min-h-0 flex-1 overflow-y-auto">
-          {loadError ? (
-            <li className="p-5 text-sm text-bad">{loadError}</li>
-          ) : !users ? (
-            <li className="flex items-center gap-2 p-5 text-sm text-fg-muted">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Loading students…
-            </li>
-          ) : visible.length === 0 ? (
-            <li className="p-5 text-sm text-fg-muted">No students match.</li>
-          ) : (
-            visible.map((u) => {
-              const inGroup = memberBatch.get(u.id);
-              return (
-                <li key={u.id}>
-                  <label className="flex cursor-pointer items-center gap-3 border-b border-hairline px-5 py-2.5 hover:bg-surface-2">
-                    <input type="checkbox" checked={selected.has(u.id)} onChange={() => toggle(u.id)} />
-                    <Avatar name={u.name} url={u.avatarUrl} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-foreground">{u.name}</span>
-                      <span className="block truncate text-xs text-fg-subtle">
-                        {u.email}
-                        {u.codeforcesHandle && ` · CF @${u.codeforcesHandle}`}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums text-xs text-fg-subtle">
-                      {u.batchYear && <span>Profile {u.batchYear}</span>}
-                      {inGroup && <span className="font-semibold text-primary">In group · {inGroup}</span>}
-                    </span>
-                  </label>
-                </li>
-              );
-            })
-          )}
-        </ul>
-
-        <SheetFooter className="border-t border-border p-5">
-          {result && <p className="text-xs text-fg-muted">{result}</p>}
-          <button
-            type="button"
-            disabled={!validYear || selected.size === 0 || saving}
-            onClick={submit}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-control bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-50"
-          >
-            {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            {selected.size === 0
-              ? "Select students to add"
-              : !validYear
-                ? "Enter a group batch"
-                : `Add ${selected.size} student${selected.size === 1 ? "" : "s"} to batch ${year}`}
-          </button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
   );
 }
