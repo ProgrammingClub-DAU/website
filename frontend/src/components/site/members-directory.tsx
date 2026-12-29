@@ -26,7 +26,7 @@ export function MembersDirectory({ team }: { team: PublicMember[] }) {
         <ul className="grid gap-4 sm:grid-cols-2">
           {leads.map((member) => (
             <li key={member.id}>
-              <Tilt degrees={7} className="relative flex items-center gap-5 rounded-panel border border-border bg-surface p-5 sm:p-6">
+              <Tilt degrees={7} className="relative flex items-center gap-5 rounded-panel border border-border bg-ground p-5 sm:p-6">
               <Avatar src={member.avatarUrl} name={member.name} size={96} className="max-sm:!size-20" />
               <div className="min-w-0">
                 <h2 className="text-xl leading-tight font-bold">
@@ -34,7 +34,7 @@ export function MembersDirectory({ team }: { team: PublicMember[] }) {
                     {member.name}
                   </ListLink>
                 </h2>
-                <p className="mt-0.5 text-sm text-fg-muted">{getClubRoleLabel(member.clubRole!)}</p>
+                <p className="mt-0.5 text-sm font-semibold text-primary">{getClubRoleLabel(member.clubRole!)}</p>
                 <div className="mt-2">
                   <MemberLinks name={member.name} member={member} />
                 </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { EVENT_HUES } from "@/lib/hues";
 import { formatEventDate, istDate } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, type Event } from "@/types/api";
 
@@ -30,10 +31,10 @@ export function PastEvents({ events }: { events: Event[] }) {
             <span aria-hidden className="absolute top-6 bottom-9 left-[5px] w-0.5 bg-surface-3 [mask-image:linear-gradient(#000_calc(100%-2.5rem),transparent)]" />
             <span aria-hidden className="rail-draw absolute top-6 bottom-18 left-[5px] w-0.5 bg-primary" />
             {held.map((event) => (
-              <li key={event.id} className="group/event relative">
+              <li key={event.id} data-hue={event.eventType ? EVENT_HUES[event.eventType] : undefined} className="group/event relative">
                 <span
                   aria-hidden
-                  className="absolute top-[1.35rem] -left-7 size-3 rounded-full border-2 border-primary bg-background transition-colors group-hover/event:bg-action group-hover/event:border-action"
+                  className="absolute top-[1.35rem] -left-7 size-3 rounded-full border-2 border-primary bg-background transition-colors group-hover/event:bg-primary"
                 />
                 <Link
                   href={`/events/${event.id}`}
@@ -49,7 +50,7 @@ export function PastEvents({ events }: { events: Event[] }) {
                     )}
                   </span>
                   <span className="text-sm text-fg-muted sm:pt-0.5 sm:text-right">
-                    {event.eventType && <span className="mr-3 sm:mr-0 sm:block">{EVENT_TYPE_LABELS[event.eventType]}</span>}
+                    {event.eventType && <span className="mr-3 font-semibold text-primary sm:mr-0 sm:block">{EVENT_TYPE_LABELS[event.eventType]}</span>}
                     <span className="sm:block">{event.location}</span>
                   </span>
                 </Link>

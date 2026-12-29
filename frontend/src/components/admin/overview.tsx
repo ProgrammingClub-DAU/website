@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/site/primitives";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/notice";
 import { adminHref } from "@/lib/admin-sections";
+import type { Hue } from "@/lib/hues";
 import { eventsService } from "@/lib/services/events";
 import { SYNC_STATUS, syncJobLabel } from "@/lib/sync-jobs";
 import { cn, formatEventDate, istDate } from "@/lib/utils";
@@ -47,9 +48,10 @@ export function Overview() {
   const overdue = open.filter((e) => istDate(e.eventDate).getTime() <= now - 6 * HOUR);
   const problems = (health ?? []).filter(isSyncProblem);
 
-  const waiting: { key: string; icon: LucideIcon; href: string; title: string; detail: string }[] = [
+  const waiting: { key: string; hue: Hue; icon: LucideIcon; href: string; title: string; detail: string }[] = [
     ...(posts ?? []).map((post) => ({
       key: `post-${post.id}`,
+      hue: "pink" as const,
       icon: FileText,
       href: adminHref("blogs", { post: String(post.id) }),
       title: post.title,
@@ -57,6 +59,7 @@ export function Overview() {
     })),
     ...overdue.map((event) => ({
       key: `event-${event.id}`,
+      hue: "orange" as const,
       icon: CheckCircle2,
       href: `/admin/events/${event.id}`,
       title: event.title,
@@ -64,6 +67,7 @@ export function Overview() {
     })),
     ...problems.map((h) => ({
       key: `sync-${h.job}`,
+      hue: "gold" as const,
       icon: RefreshCw,
       href: adminHref("sync"),
       title: syncJobLabel(h.job),
@@ -72,18 +76,19 @@ export function Overview() {
   ];
   const loading = posts === null && health === null && events === null;
 
-  const actions: { icon: LucideIcon; href: string; title: string; detail: string }[] = [
+  const actions: { hue: Hue; icon: LucideIcon; href: string; title: string; detail: string }[] = [
     {
+      hue: "green",
       icon: UserCheck,
       href: next ? `/admin/events/${next.id}` : adminHref("events"),
       title: "Take attendance",
       detail: next ? `For ${next.title}` : "Pick an event, then check people in",
     },
-    { icon: CalendarPlus, href: adminHref("events", { new: "1" }), title: "Plan an event", detail: "Contest, lecture or meet, with a cover" },
-    { icon: Swords, href: adminHref("contests", { new: "1" }), title: "Add a club round", detail: "Paste its Codeforces link" },
-    { icon: Images, href: adminHref("galleries"), title: "Upload photos", detail: "To an event, or a batch" },
-    { icon: Trophy, href: adminHref("hallOfFame", { new: "1" }), title: "Record an achievement", detail: "For the Hall of Fame" },
-    { icon: UserCog, href: adminHref("members"), title: "Change someone's post", detail: "Core, batch representative, admin access" },
+    { hue: "orange", icon: CalendarPlus, href: adminHref("events", { new: "1" }), title: "Plan an event", detail: "Contest, lecture or meet, with a cover" },
+    { hue: "violet", icon: Swords, href: adminHref("contests", { new: "1" }), title: "Add a club round", detail: "Paste its Codeforces link" },
+    { hue: "pink", icon: Images, href: adminHref("galleries"), title: "Upload photos", detail: "To an event, or a batch" },
+    { hue: "gold", icon: Trophy, href: adminHref("hallOfFame", { new: "1" }), title: "Record an achievement", detail: "For the Hall of Fame" },
+    { hue: "teal", icon: UserCog, href: adminHref("members"), title: "Change someone's post", detail: "Core, batch representative, admin access" },
   ];
 
   return (
@@ -116,13 +121,15 @@ export function Overview() {
             ) : (
               <ul className="-mx-2">
                 {waiting.map((item) => (
-                  <li key={item.key} className="border-hairline not-first:border-t">
+                  <li key={item.key} data-hue={item.hue} className="border-hairline not-first:border-t">
                     <Link
                       href={item.href}
                       onClick={(event) => openAdminTab(event, item.href)}
                       className="group flex items-center gap-3.5 rounded-control px-2 py-3 transition-colors hover:bg-surface-2"
                     >
-                      <item.icon className="size-5 shrink-0 text-medal" aria-hidden />
+                      <span className="grid size-9 shrink-0 place-items-center rounded-control bg-primary/18 text-primary">
+                        <item.icon className="size-4.5" aria-hidden />
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{item.title}</span>
                         <span className="block text-meta text-fg-muted">{item.detail}</span>
@@ -163,13 +170,13 @@ export function Overview() {
           <h2 className="mb-4 font-heading text-lg font-medium">Start something</h2>
           <SpotlightList className="grid gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
             {actions.map((action) => (
-              <li key={action.title} className="bg-surface/92">
+              <li key={action.title} data-hue={action.hue} className="bg-surface/92">
                 <Link
                   href={action.href}
                   onClick={(event) => openAdminTab(event, action.href)}
                   className="group flex h-full items-center gap-4 p-5 focus-visible:-outline-offset-4"
                 >
-                  <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface-3 text-primary transition-colors group-hover:bg-action group-hover:text-on-action">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-control bg-primary/18 text-primary transition-colors group-hover:bg-primary group-hover:text-on-solid">
                     <action.icon className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0">
@@ -199,7 +206,7 @@ function NextEvent({ event, loading, now }: { event?: Event; loading: boolean; n
   const days = Math.floor(ms / (24 * HOUR));
   const [value, unit] = ms <= 0 ? [0, "On now"] : days >= 1 ? [days, days === 1 ? "day to go" : "days to go"] : [Math.max(1, Math.round(ms / HOUR)), "hours to go"];
   return (
-    <section className="countdown relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-panel border border-border bg-surface p-5 md:p-6">
+    <section data-hue="orange" className="countdown relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-panel border border-border bg-surface p-5 md:p-6">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold text-fg-muted">Next event</h2>

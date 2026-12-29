@@ -40,8 +40,8 @@ export default async function ContestsPage() {
           <ul className={cn("grid gap-4", seasons.length > 1 && "md:grid-cols-2")}>
             {seasons.map((season) => (
               <li key={season.id}>
-                <Spotlight className="h-full rounded-panel border border-border bg-surface p-6 md:p-8">
-                  <Trophy aria-hidden strokeWidth={1.2} className="absolute -top-3 right-5 -z-10 size-36 text-medal opacity-20 max-sm:size-24" />
+                <Spotlight data-hue="gold" className="h-full rounded-panel border border-border bg-ground p-6 md:p-8">
+                  <Trophy aria-hidden strokeWidth={1.2} className="absolute -top-3 right-5 -z-10 size-36 text-medal opacity-45 max-sm:size-24" />
                   <p className="text-sm font-semibold text-medal">Club championship</p>
                   <h2 className="mt-1 font-heading text-3xl leading-tight font-medium tracking-[-0.02em]">
                     <Link href={`/contests/seasons/${season.id}`} className="after:absolute after:inset-0 after:z-[2]">
@@ -70,7 +70,7 @@ export default async function ContestsPage() {
           ) : contests.length === 0 ? (
             <Notice title="No club contests yet">They appear here once the club runs one.</Notice>
           ) : (
-            <ul className="border-t border-hairline">
+            <ul className="border-t-2 border-primary">
               {contests.map((contest) => (
                 <li
                   key={contest.id}

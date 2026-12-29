@@ -72,13 +72,13 @@ function SignedOut() {
       <ol className="grid gap-x-10 gap-y-8 md:grid-cols-3">
         {HOW_IT_WORKS.map((step, i) => (
           <li key={step.title}>
-            <span className="font-heading text-2xl font-medium text-primary">{i + 1}</span>
-            <h2 className="mt-1 text-lead leading-snug font-bold">{step.title}</h2>
+            <span className="flex size-10 items-center justify-center rounded-control bg-primary font-heading text-lead font-medium text-on-solid">{i + 1}</span>
+            <h2 className="mt-3.5 text-lead leading-snug font-bold">{step.title}</h2>
             <p className="mt-1.5 text-body text-fg-muted text-pretty">{step.body}</p>
           </li>
         ))}
       </ol>
-      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-panel bg-surface-2 p-6">
+      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-panel bg-ground p-6">
         <p className="min-w-0 flex-1 basis-72 text-body">
           Sign in with your DAU account and add your Codeforces handle. Your first set is ready within minutes.
         </p>

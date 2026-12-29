@@ -43,6 +43,6 @@ export const PROFILE_ACCENT: Record<ProfilePlatformId, string> = {
   leetcode: PLATFORM_ACCENT.leetcode,
   codechef: PLATFORM_ACCENT.codechef,
   atcoder: PLATFORM_ACCENT.atcoder,
-  github: "var(--fg-muted)",
+  github: "var(--foreground)",
   linkedin: "var(--cf-expert)",
 };

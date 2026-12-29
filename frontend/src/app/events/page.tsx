@@ -5,6 +5,7 @@ import { PastEvents } from "@/components/site/events-list";
 import { PageHeader, Section, SectionHeader } from "@/components/site/primitives";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { EVENT_HUES } from "@/lib/hues";
 import { getPublicCompletedEvents, getPublicUpcomingEvents } from "@/lib/public-data";
 import { cn, formatEventDate } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, type Event } from "@/types/api";
@@ -41,7 +42,7 @@ export default async function EventsPage() {
             The server may be waking up. Reload in a few seconds.
           </Notice>
         ) : upcoming.length === 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 rounded-panel bg-surface-2 p-6 md:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-5 rounded-panel bg-ground p-6 md:p-8">
             <div>
               <h2 className="text-lead font-semibold">No club event is scheduled right now</h2>
               <p className="mt-1 max-w-[56ch] text-body text-fg-muted">
@@ -84,9 +85,10 @@ export default async function EventsPage() {
 function UpcomingEvent({ event, next }: { event: Event; next: boolean }) {
   return (
     <li
+      data-hue={event.eventType ? EVENT_HUES[event.eventType] : undefined}
       className={cn(
         "relative grid gap-x-8 gap-y-4 rounded-panel p-6 sm:grid-cols-[auto_1fr_auto] sm:items-center md:px-8",
-        next ? "bg-feature text-on-feature md:py-8" : "bg-surface-2"
+        next ? "bg-feature text-on-feature md:py-8" : "bg-ground"
       )}
     >
       <time dateTime={event.eventDate} className="flex items-baseline gap-2 sm:block sm:w-20">

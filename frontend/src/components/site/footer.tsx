@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { moreNavItems, primaryNavItems, site, type NavItem } from "@/lib/site";
 
-const linkClass = "rounded-sm text-sm text-fg-muted transition-colors hover:text-foreground";
+const linkClass = "rounded-sm text-sm text-fg-muted transition-colors hover:text-primary";
 
 function Column({ heading, items }: { heading: string; items: readonly NavItem[] }) {
   return (
@@ -12,7 +12,7 @@ function Column({ heading, items }: { heading: string; items: readonly NavItem[]
       <ul className="mt-3 space-y-2.5">
         {items.map((item) => (
           <li key={item.href}>
-            <Link href={item.href} className={linkClass}>
+            <Link href={item.href} data-hue={item.hue} className={linkClass}>
               {item.label}
             </Link>
           </li>
@@ -25,7 +25,8 @@ function Column({ heading, items }: { heading: string; items: readonly NavItem[]
 export function Footer() {
   return (
     // "dark" here on purpose: the footer is the club's navy in both themes.
-    <footer className="dark mt-20 border-t border-hairline bg-surface text-foreground">
+    <footer className="dark mt-20 bg-surface text-foreground">
+      <div aria-hidden className="spectrum" />
       <div className="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[2fr_1fr_1fr_1fr]">
         <div className="col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2.5">

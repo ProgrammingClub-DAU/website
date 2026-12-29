@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import type { AlgorithmKey } from "@/lib/algorithms";
+import type { Hue } from "@/lib/hues";
 
 export type AdminTab =
   | "overview"
@@ -33,42 +34,44 @@ export interface AdminSection {
   icon: LucideIcon;
   /** What runs behind the section's header. */
   algorithm: AlgorithmKey;
+  /** The same as on the public side, where there is one. */
+  hue: Hue;
 }
 
 export const ADMIN_GROUPS: { label: string | null; sections: AdminSection[] }[] = [
   {
     label: null,
     sections: [
-      { id: "overview", label: "Overview", description: "What needs you, and what is coming up", icon: LayoutDashboard, algorithm: "life" },
+      { id: "overview", hue: "blue", label: "Overview", description: "What needs you, and what is coming up", icon: LayoutDashboard, algorithm: "life" },
     ],
   },
   {
     label: "People",
     sections: [
-      { id: "members", label: "Members", description: "Club posts, admin access and accounts", icon: Users, algorithm: "percolation" },
-      { id: "cpGroup", label: "CP Practice", description: "How each student in the practice group is doing", icon: Target, algorithm: "bfs" },
+      { id: "members", hue: "teal", label: "Members", description: "Club posts, admin access and accounts", icon: Users, algorithm: "percolation" },
+      { id: "cpGroup", hue: "green", label: "CP Practice", description: "How each student in the practice group is doing", icon: Target, algorithm: "bfs" },
     ],
   },
   {
     label: "Activities",
     sections: [
-      { id: "events", label: "Events", description: "Plan events, take attendance and record winners", icon: CalendarDays, algorithm: "intervals" },
-      { id: "contests", label: "Contests", description: "Club rounds from Codeforces, and championship seasons", icon: Swords, algorithm: "sieve" },
-      { id: "awards", label: "Weekly awards", description: "Coder of the week, most solved, biggest rating jump", icon: Award, algorithm: "heapsort" },
+      { id: "events", hue: "orange", label: "Events", description: "Plan events, take attendance and record winners", icon: CalendarDays, algorithm: "intervals" },
+      { id: "contests", hue: "violet", label: "Contests", description: "Club rounds from Codeforces, and championship seasons", icon: Swords, algorithm: "sieve" },
+      { id: "awards", hue: "gold", label: "Weekly awards", description: "Coder of the week, most solved, biggest rating jump", icon: Award, algorithm: "heapsort" },
     ],
   },
   {
     label: "Content",
     sections: [
-      { id: "blogs", label: "Blog reviews", description: "Posts from members, waiting to be published", icon: FileText, algorithm: "rule30" },
-      { id: "galleries", label: "Galleries", description: "Photos from events, and of each batch", icon: Images, algorithm: "flood" },
-      { id: "hallOfFame", label: "Hall of Fame", description: "Results and milestones, newest first", icon: Trophy, algorithm: "pascal" },
+      { id: "blogs", hue: "pink", label: "Blog reviews", description: "Posts from members, waiting to be published", icon: FileText, algorithm: "rule30" },
+      { id: "galleries", hue: "orange", label: "Galleries", description: "Photos from events, and of each batch", icon: Images, algorithm: "flood" },
+      { id: "hallOfFame", hue: "gold", label: "Hall of Fame", description: "Results and milestones, newest first", icon: Trophy, algorithm: "pascal" },
     ],
   },
   {
     label: "Site",
     sections: [
-      { id: "sync", label: "Sync", description: "The jobs that read Codeforces, LeetCode and contest calendars", icon: RefreshCw, algorithm: "race" },
+      { id: "sync", hue: "blue", label: "Sync", description: "The jobs that read Codeforces, LeetCode and contest calendars", icon: RefreshCw, algorithm: "race" },
     ],
   },
 ];

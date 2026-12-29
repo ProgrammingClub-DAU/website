@@ -25,3 +25,16 @@ def test_keyboard_skips_to_the_content(open_page):
     page = open_page("/events", still=True)
     page.keyboard.press("Tab")
     assert page.evaluate("() => document.activeElement.getAttribute('href')") == "#main"
+
+
+def test_each_section_wears_the_hue_its_menu_link_has(open_page):
+    hue = "e => getComputedStyle(e).getPropertyValue('--primary').trim()"
+    seen = set()
+    for path in SECTIONS[:6]:
+        page = open_page(path, still=True)
+        link = page.locator(f"header nav a[href='{path}']").evaluate(hue)
+        assert page.locator("main").evaluate(hue) == link, path
+        ground = page.locator(".header-ground").first.evaluate("e => getComputedStyle(e).backgroundColor")
+        assert ground != "rgba(0, 0, 0, 0)", path
+        seen.add((link, ground))
+    assert len(seen) == 6, "two sections in the header share a hue"

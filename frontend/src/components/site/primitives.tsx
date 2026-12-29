@@ -6,10 +6,15 @@ import { AlgorithmField } from "@/components/effects/algorithm-field";
 import { Decode } from "@/components/effects/decode";
 import { ALGORITHMS, type AlgorithmKey } from "@/lib/algorithms";
 import { rankColor, type CfRankKey } from "@/lib/cf-ranks";
+import type { Hue } from "@/lib/hues";
 import { cn } from "@/lib/utils";
 
-export function Section({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("container-page", className)}>{children}</section>;
+export function Section({ children, className, hue }: { children: ReactNode; className?: string; hue?: Hue }) {
+  return (
+    <section data-hue={hue} className={cn("container-page", className)}>
+      {children}
+    </section>
+  );
 }
 
 /**
@@ -40,11 +45,11 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("relative isolate", algorithm && "mb-8 overflow-hidden border-b border-hairline")}>
+    <header className={cn("relative isolate", algorithm && "header-ground mb-16")}>
       {algorithm && (
         <>
           <AlgorithmField algorithm={algorithm} rule={rule} className={cn("header-field absolute -z-10", back && "header-field-quiet")} />
-          <p aria-hidden className="absolute right-4 bottom-2.5 -z-10 hidden rounded-sm bg-background/85 px-1.5 text-xs text-fg-subtle md:block">
+          <p aria-hidden className="absolute right-4 bottom-2.5 -z-10 hidden rounded-sm bg-ground/85 px-1.5 text-xs text-fg-muted md:block">
             Running: {rule === undefined ? ALGORITHMS[algorithm].name : `Rule ${rule}`}
           </p>
         </>
@@ -68,7 +73,7 @@ export function PageHeader({
             <p className="mt-3 max-w-[62ch] text-body text-fg-muted text-pretty md:text-base">{description}</p>
           )}
         </div>
-        {actions && <div className="-m-2 flex flex-wrap items-center gap-2 rounded-panel bg-background/90 p-2">{actions}</div>}
+        {actions && <div className="-m-2 flex flex-wrap items-center gap-2 rounded-panel bg-ground/90 p-2">{actions}</div>}
       </div>
       {children && <div className="mt-6">{children}</div>}
       </div>

@@ -1,9 +1,9 @@
 import { hashOf, nextLine, ruleOf } from "@/lib/automaton";
+import { hueFor } from "@/lib/hues";
 import { cn } from "@/lib/utils";
 
 const COLS = 32;
 const ROWS = 20;
-const COLORS = ["var(--primary)", "var(--medal)", "var(--cf-specialist)", "var(--cf-pupil)", "var(--cf-candidate)"];
 
 /**
  * A picture for something that has none: a cellular automaton grown from its name.
@@ -20,15 +20,14 @@ export function AutomatonArt({ seed, className }: { seed: string; className?: st
     for (let x = 0; x < COLS; x++) if (line[x]) path += `M${x} ${y}h.72v.72h-.72z`;
     line = nextLine(line, ruleOf(seed));
   }
-  const color = COLORS[(hash >>> 8) % COLORS.length];
 
   return (
     <svg
       aria-hidden
       viewBox={`-0.6 -0.6 ${COLS + 0.9} ${ROWS + 0.9}`}
       preserveAspectRatio="xMidYMin slice"
-      className={cn("automaton-art block", className)}
-      style={{ color, background: `color-mix(in srgb, ${color} 9%, var(--surface))` }}
+      data-hue={hueFor(seed)}
+      className={cn("automaton-art block bg-ground text-primary", className)}
     >
       <path d={path} fill="currentColor" />
     </svg>

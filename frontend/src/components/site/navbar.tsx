@@ -5,7 +5,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
-import { ChevronDown, Menu, Search } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarDays,
+  ChartColumn,
+  ChevronDown,
+  Grid3x3,
+  Images,
+  Info,
+  Menu,
+  PenLine,
+  Scale,
+  Search,
+  Swords,
+  Target,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 
 import { AccountMenu } from "@/components/site/account-menu";
@@ -21,6 +38,30 @@ import { cn } from "@/lib/utils";
 const ClubMarkReveal = dynamic(() => import("@/components/site/club-mark-reveal").then((m) => m.ClubMarkReveal), {
   ssr: false,
 });
+
+const ICONS: Record<string, LucideIcon> = {
+  "/contests": Swords,
+  "/practice": Target,
+  "/leaderboard": ChartColumn,
+  "/events": CalendarDays,
+  "/calendar": CalendarClock,
+  "/blog": PenLine,
+  "/members": Users,
+  "/hall-of-fame": Trophy,
+  "/gallery": Images,
+  "/compete": Grid3x3,
+  "/compare": Scale,
+  "/about": Info,
+};
+
+function NavIcon({ href, className }: { href: string; className?: string }) {
+  const Icon = ICONS[href];
+  return (
+    <span aria-hidden className={cn("grid shrink-0 place-items-center rounded-control bg-primary/18 text-primary", className)}>
+      <Icon className="size-4.5" />
+    </span>
+  );
+}
 
 /** The logo draws itself when pressed; the name beside it goes home. */
 function Wordmark() {
@@ -47,8 +88,8 @@ export function Navbar() {
   const linkClass = (active: boolean) =>
     cn(
       "relative inline-flex h-16 items-center px-3 text-sm font-medium transition-colors focus-visible:-outline-offset-4",
-      "after:absolute after:inset-x-3 after:bottom-0 after:h-0.5",
-      active ? "text-foreground after:bg-primary" : "text-fg-muted hover:text-foreground"
+      "after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:origin-left after:bg-primary after:transition-transform after:duration-200",
+      active ? "text-primary" : "text-fg-muted after:scale-x-0 hover:text-primary hover:after:scale-x-100"
     );
 
   return (
@@ -61,6 +102,7 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
+              data-hue={item.hue}
               aria-current={isActive(item.href) ? "page" : undefined}
               className={linkClass(isActive(item.href))}
             >
@@ -75,16 +117,20 @@ export function Navbar() {
               <DropdownMenu.Content
                 align="start"
                 sideOffset={4}
-                className="z-[60] grid w-[30rem] grid-cols-2 gap-0.5 rounded-panel border border-border bg-surface p-1.5 shadow-float"
+                className="z-[60] grid w-[35rem] grid-cols-2 gap-0.5 rounded-panel border border-border bg-surface p-1.5 shadow-float"
               >
                 {moreNavItems.map((item) => (
                   <DropdownMenu.Item key={item.href} asChild>
                     <Link
                       href={item.href}
-                      className="rounded-control px-3 py-2.5 outline-none data-highlighted:bg-surface-2"
+                      data-hue={item.hue}
+                      className="flex items-center gap-3 rounded-control px-2.5 py-2.5 outline-none data-highlighted:bg-ground"
                     >
-                      <span className="block text-sm font-semibold">{item.label}</span>
-                      <span className="block text-meta text-fg-muted">{item.description}</span>
+                      <NavIcon href={item.href} className="size-9" />
+                      <span>
+                        <span className="block text-sm font-semibold">{item.label}</span>
+                        <span className="block text-meta text-fg-muted">{item.description}</span>
+                      </span>
                     </Link>
                   </DropdownMenu.Item>
                 ))}
@@ -113,12 +159,14 @@ function MobileMenu({ isActive }: { isActive: (href: string) => boolean }) {
     <SheetClose asChild key={item.href}>
       <Link
         href={item.href}
+        data-hue={item.hue}
         aria-current={isActive(item.href) ? "page" : undefined}
         className={cn(
-          "flex min-h-11 items-center rounded-control px-3 text-base font-medium",
-          isActive(item.href) ? "bg-surface-2 text-foreground" : "text-fg-muted"
+          "flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium",
+          isActive(item.href) ? "bg-ground text-foreground" : "text-fg-muted"
         )}
       >
+        <NavIcon href={item.href} className="size-8" />
         {item.label}
       </Link>
     </SheetClose>

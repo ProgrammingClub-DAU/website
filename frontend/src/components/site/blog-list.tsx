@@ -8,6 +8,8 @@ import { AutomatonArt } from "@/components/effects/automaton-art";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
+import { TagPill } from "@/components/ui/pill";
+import { hueFor } from "@/lib/hues";
 import { formatServerTimestamp } from "@/lib/utils";
 
 export interface PostSummary {
@@ -99,6 +101,7 @@ export function BlogList({ posts }: { posts: PostSummary[] }) {
           {shown.map((post) => (
             <li
               key={post.id}
+              data-hue={hueFor(post.slug)}
               className="group relative grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-5 border-b border-hairline py-7 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-x-9"
             >
               <AutomatonArt
@@ -107,7 +110,7 @@ export function BlogList({ posts }: { posts: PostSummary[] }) {
               />
               <div className="max-w-[72ch] min-w-0">
                 <h2 className="text-xl leading-snug font-bold text-balance">
-                  <Link href={`/blog/${post.slug}`} className="underline-offset-4 group-hover:underline after:absolute after:inset-0">
+                  <Link href={`/blog/${post.slug}`} className="transition-colors group-hover:text-primary after:absolute after:inset-0">
                     {post.title}
                   </Link>
                 </h2>
@@ -119,8 +122,14 @@ export function BlogList({ posts }: { posts: PostSummary[] }) {
                   {formatServerTimestamp(post.date, { day: "numeric", month: "short", year: "numeric" })}.{" "}
                   {post.readMinutes} min read
                   {post.commentCount > 0 && `, ${post.commentCount} ${post.commentCount === 1 ? "comment" : "comments"}`}
-                  {post.tags.length > 0 && <span className="ml-4">{post.tags.join(", ")}</span>}
                 </p>
+                {post.tags.length > 0 && (
+                  <p className="mt-3 flex flex-wrap gap-1.5">
+                    {post.tags.map((t) => (
+                      <TagPill key={t}>{t}</TagPill>
+                    ))}
+                  </p>
+                )}
               </div>
             </li>
           ))}

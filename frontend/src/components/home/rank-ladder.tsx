@@ -30,7 +30,7 @@ export function RankLadder({ ratings }: { ratings: number[] }) {
                   "--i": i,
                   height: `clamp(${3 + i * 1.1}rem, ${6 + i * 3}vw, ${4.5 + i * 2.1}rem)`,
                   borderColor: rank.color,
-                  background: `color-mix(in srgb, ${rank.color} 22%, var(--background))`,
+                  background: `color-mix(in srgb, ${rank.color} 34%, var(--background))`,
                 } as CSSProperties
               }
             >

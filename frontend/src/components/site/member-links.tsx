@@ -1,4 +1,4 @@
-import { PlatformGlyph } from "@/components/site/platform-glyph";
+import { PlatformGlyph, PROFILE_ACCENT } from "@/components/site/platform-glyph";
 import { PROFILE_PLATFORMS, profileUrl, type ProfilePlatformId } from "@/lib/platform-profiles";
 
 type Linked = {
@@ -32,7 +32,8 @@ export function MemberLinks({ name, member }: { name: string; member: Linked }) 
             rel="noopener noreferrer"
             aria-label={`${name} on ${PROFILE_PLATFORMS[platform].label}`}
             title={PROFILE_PLATFORMS[platform].label}
-            className="flex size-9 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-surface-2 hover:text-foreground"
+            className="flex size-9 items-center justify-center rounded-control transition-colors hover:bg-surface-3"
+            style={{ color: PROFILE_ACCENT[platform] }}
           >
             <PlatformGlyph platform={platform} className="size-4" />
           </a>

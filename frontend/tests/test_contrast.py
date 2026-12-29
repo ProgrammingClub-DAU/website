@@ -32,7 +32,14 @@ def test_text_is_readable_in_both_themes():
         t = tokens(selector)
         ranks = [name for name in t if name.startswith(("cf-", "lc-"))]
         assert len(ranks) == 10, f"{theme}: rank colours missing"
+        hues = [name[4:] for name in t if name.startswith("hue-")]
+        assert len(hues) == 7, f"{theme}: hues missing"
         pairs = [(text, surface) for text in TEXT + ranks for surface in SURFACES] + PAIRS
+        for hue in hues:
+            ground, panel = f"ground-{hue}", f"panel-{hue}"
+            pairs += [(f"hue-{hue}", surface) for surface in SURFACES + [ground]] + [("on-solid", f"hue-{hue}")]
+            pairs += [(text, ground) for text in ("foreground", "fg-muted", "fg-subtle", "medal")]
+            pairs += [("on-feature", panel), ("on-feature-muted", panel)]
         for text, surface in pairs:
             found = ratio(t[text], t[surface])
             if found < 4.5:

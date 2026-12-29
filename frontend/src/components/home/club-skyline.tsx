@@ -19,7 +19,7 @@ const RISE_MS = 1500;
 /** How long each light takes to cross, and how often one does. */
 const SWEEP_MS = 7000;
 /** Brightness steps. Dots of one colour and step are painted together. */
-const LEVELS = [0.16, 0.42, 0.95];
+const LEVELS = [0.26, 0.6, 1];
 
 /**
  * The club as a city at night: every rated member is a tower of dots, lowest

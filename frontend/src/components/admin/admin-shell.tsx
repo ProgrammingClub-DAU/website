@@ -85,7 +85,7 @@ function Frame({ children }: { children: ReactNode }) {
   }, [loadPosts, loadHealth]);
 
   return (
-    <div id="admin-frame" className="lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+    <div id="admin-frame" data-hue={adminSection(active).hue} className="lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
       <Script src="https://upload-widget.cloudinary.com/global/all.js" strategy="lazyOnload" />
 
       <aside className="sticky top-0 isolate hidden h-dvh flex-col overflow-hidden border-r border-hairline bg-surface/60 lg:flex">
@@ -192,13 +192,14 @@ function SectionNav({ active, onPick }: { active: AdminTab; onPick?: () => void 
       {ADMIN_GROUPS.map((group) => (
         <div key={group.label ?? "top"} className="mb-4">
           {group.label && <p className="px-3 pb-1 text-xs font-semibold text-fg-subtle">{group.label}</p>}
-          {group.sections.map(({ id, label, icon: Icon }) => {
+          {group.sections.map(({ id, label, hue, icon: Icon }) => {
             const href = adminHref(id);
             const badge = waiting[id];
             return (
               <Link
                 key={id}
                 href={href}
+                data-hue={hue}
                 aria-current={active === id ? "page" : undefined}
                 onClick={(event) => {
                   openAdminTab(event, href);
@@ -207,11 +208,11 @@ function SectionNav({ active, onPick }: { active: AdminTab; onPick?: () => void 
                 className={cn(
                   "relative flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors lg:h-9",
                   active === id
-                    ? "bg-surface-3 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-action"
+                    ? "bg-ground text-foreground before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
                     : "text-fg-muted hover:bg-surface-2 hover:text-foreground"
                 )}
               >
-                <Icon className="size-4 shrink-0" aria-hidden />
+                <Icon className="size-4 shrink-0 text-primary" aria-hidden />
                 {label}
                 {badge && badge.count > 0 && (
                   <span className="ml-auto rounded-full bg-action px-1.5 text-xs font-bold text-on-action tabular-nums">

@@ -41,14 +41,26 @@ public/club-intro.js the logo animation, a custom element with no dependencies
 
 ## Design
 
-**Colour** comes from the logo's navy (`#002060`). Tokens are in
-`src/app/globals.css`; components never use raw hex values.
+**Colour.** The logo's navy (`#002060`) is the ground of the site. On top of it each
+section has a hue of its own, listed in `src/lib/site.ts` and `src/lib/admin-sections.ts`:
+contests violet, practice green, leaderboard blue, events orange, calendar teal, blog
+pink, Hall of Fame gold. A section wears it wherever it appears: its header, its links,
+the menu, the home page and the admin.
+
+`data-hue="violet"` on an element (or `hue` on `Section`) is all it takes. Inside it
+`primary`, `ground` and `feature` are that hue, so write `text-primary` and `bg-ground`
+and never name a colour. Things with no section get one from their name (`hueFor` in
+`src/lib/hues.ts`): people without a photo, topics, blog posts. Event types have theirs
+in `EVENT_HUES`.
+
+Tokens are in `src/app/globals.css`; components never use raw hex values.
 
 | Token | Use |
 | --- | --- |
 | `action` (gold) | The one main action on a screen. The default `Button`. |
-| `primary` (blue) | Links and what is selected |
-| `feature` (club blue) | One panel a page may single out, such as the next event |
+| `primary` | Links, icons and what is selected, in the section's hue |
+| `ground` | Behind a section's header, and quieter panels about it |
+| `feature` | One panel a page may single out, such as the next event. White text |
 | `medal` | First place |
 | `cf-*`, `lc-*` | Codeforces ranks and LeetCode badges. Data only, never decoration. |
 | `ok`, `warn`, `bad`, `info` | Status |
@@ -75,6 +87,8 @@ tailwind-merge takes it for a colour and drops the real one.
 - pixels along the top edge from a click on a link until its page is up
   (`effects/nav-progress.tsx`). Pages are made per request, so this is what tells people
   their click was noticed
+- section headers that come apart into pixels at their lower edge (`.header-ground`), and
+  the row of every hue above the footer
 - the dot-matrix countdown to the next round
 - the rank ladder on the home page, and the podium for the leaderboard, contests, seasons
   and event winners

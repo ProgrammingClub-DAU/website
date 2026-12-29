@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Spotlight } from "@/components/effects/spotlight";
 import { HallOfFameTeaser } from "@/components/site/hall-of-fame-teaser";
 import { JoinCta } from "@/components/site/join-cta";
-import { PlatformMark } from "@/components/site/platform-mark";
+import { PLATFORM_ACCENT, PlatformMark } from "@/components/site/platform-mark";
 import { PageHeader, Section, SectionHeader } from "@/components/site/primitives";
 import { cpIntro, faq, joinSteps, practicePlatforms, whatWeDo } from "@/lib/content/about";
 import { site } from "@/lib/site";
@@ -52,7 +52,7 @@ export default function AboutPage() {
       />
 
       <Section className="pb-18">
-        <Spotlight className="rounded-panel border border-border bg-surface p-6 sm:p-9">
+        <Spotlight className="rounded-panel border border-border bg-ground p-6 sm:p-9">
           <dl className="grid gap-x-14 gap-y-8 md:grid-cols-2">
             <div>
               <dt className="text-lead font-bold">Mission</dt>
@@ -88,9 +88,12 @@ export default function AboutPage() {
         />
         <ul className="border-t border-hairline">
           {whatWeDo.map((item) => (
-            <li key={item.title} className="border-b border-hairline py-3.5 text-lead font-semibold">
-              {item.title}
-              {item.short && <span className="font-normal text-fg-muted"> ({item.short})</span>}
+            <li key={item.title} data-hue={item.hue} className="flex items-center gap-3.5 border-b border-hairline py-3.5 text-lead font-semibold">
+              <span aria-hidden className="size-3 shrink-0 rounded-xs bg-primary" />
+              <span>
+                {item.title}
+                {item.short && <span className="font-normal text-fg-muted"> ({item.short})</span>}
+              </span>
             </li>
           ))}
         </ul>
@@ -100,11 +103,11 @@ export default function AboutPage() {
         <SectionHeader title="New to competitive programming?" />
         <div className="mt-6 grid gap-x-12 gap-y-9 md:grid-cols-3">
           {[
-            { title: "What it is", items: cpIntro.what },
-            { title: "Why do it", items: cpIntro.why },
-            { title: "What you get out of it", items: cpIntro.benefits },
+            { hue: "teal", title: "What it is", items: cpIntro.what },
+            { hue: "pink", title: "Why do it", items: cpIntro.why },
+            { hue: "green", title: "What you get out of it", items: cpIntro.benefits },
           ].map((column) => (
-            <div key={column.title}>
+            <div key={column.title} data-hue={column.hue} className="border-t-2 border-primary pt-4">
               <h3 className="text-lead font-bold">{column.title}</h3>
               <ul className="mt-3 list-disc space-y-2 pl-5 text-body text-fg-muted marker:text-primary">
                 {column.items.map((item) => (
@@ -132,9 +135,11 @@ export default function AboutPage() {
                 className="flex h-11 items-center gap-2.5 rounded-control border border-border px-4 text-sm font-semibold transition-colors hover:border-hairline-strong hover:bg-surface-2"
               >
                 {platform.id === "hackerrank" ? (
-                  <HackerRankMark className="size-4.5" />
+                  <HackerRankMark className="size-4.5 text-ok" />
                 ) : (
-                  <PlatformMark platform={platform.id} className="size-4.5" />
+                  <span style={{ color: PLATFORM_ACCENT[platform.id] }}>
+                    <PlatformMark platform={platform.id} className="size-4.5" />
+                  </span>
                 )}
                 {platform.label}
                 <span className="sr-only"> (opens in a new tab)</span>

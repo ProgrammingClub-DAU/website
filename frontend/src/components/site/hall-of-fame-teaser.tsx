@@ -24,7 +24,7 @@ export async function HallOfFameTeaser({ title = "Hall of Fame" }: { title?: str
   const alone = entries.length === 1;
 
   return (
-    <Section className="reveal pt-20">
+    <Section hue="gold" className="reveal pt-20">
       <SectionHeader title={title} action={{ href: "/hall-of-fame", label: "See every entry" }} />
       <ul className={cn("mt-7 grid gap-x-6 gap-y-9", !alone && "sm:grid-cols-2 lg:grid-cols-3")}>
         {entries.map((entry) => (
@@ -48,7 +48,7 @@ export async function HallOfFameTeaser({ title = "Hall of Fame" }: { title?: str
               </Tilt>
             )}
             <div>
-            <p className="text-meta text-fg-muted">{formatDay(entry.achievedOn, { month: "long", year: "numeric" })}</p>
+            <p className="text-meta font-semibold text-primary">{formatDay(entry.achievedOn, { month: "long", year: "numeric" })}</p>
             <h3
               className={cn(
                 "mt-1 leading-snug text-pretty group-hover:underline group-hover:underline-offset-4",

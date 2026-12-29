@@ -9,6 +9,7 @@ import { ContestCountdown } from "@/components/site/contest-countdown";
 import { HallOfFameTeaser } from "@/components/site/hall-of-fame-teaser";
 import { JoinCta } from "@/components/site/join-cta";
 import { Section, SectionHeader, TextLink } from "@/components/site/primitives";
+import { PlatformTile } from "@/components/site/platform-tile";
 import { SmartPracticeTeaser } from "@/components/site/smart-practice-teaser";
 import { WeeklyHighlights } from "@/components/site/weekly-highlights";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import {
   getPublicLatestPosts,
   getPublicLeaderboard,
 } from "@/lib/public-data";
+import type { Hue } from "@/lib/hues";
 import { platformName } from "@/lib/platform-names";
 import { formatServerTimestamp, serverDate } from "@/lib/utils";
 import type { CalendarItemDto } from "@/types/api";
@@ -28,11 +30,12 @@ import type { CalendarItemDto } from "@/types/api";
 const SKYLINE_MIN = 12;
 const UPCOMING = 5;
 const HEADLINE = "A home for problem solvers at DAU";
-/** The aurora's bands, in the Codeforces rank colours. */
+/** The aurora's bands. */
 const AURORA = [
-  "radial-gradient(38% 30% at 74% 30%, color-mix(in srgb, var(--cf-expert) 34%, transparent), transparent)",
-  "radial-gradient(34% 26% at 52% 18%, color-mix(in srgb, var(--cf-specialist) 22%, transparent), transparent)",
-  "radial-gradient(30% 24% at 88% 14%, color-mix(in srgb, var(--cf-candidate) 26%, transparent), transparent)",
+  "radial-gradient(38% 34% at 72% 30%, color-mix(in srgb, var(--hue-blue) 46%, transparent), transparent)",
+  "radial-gradient(34% 30% at 46% 16%, color-mix(in srgb, var(--hue-teal) 36%, transparent), transparent)",
+  "radial-gradient(32% 32% at 90% 16%, color-mix(in srgb, var(--hue-pink) 42%, transparent), transparent)",
+  "radial-gradient(26% 26% at 66% 8%, color-mix(in srgb, var(--hue-violet) 44%, transparent), transparent)",
 ];
 
 // Regenerated in the background at most every five minutes, so a visit never
@@ -112,7 +115,7 @@ export default async function HomePage() {
       </div>
 
       {upcoming.length > 0 && (
-        <Section className="pt-14">
+        <Section hue="teal" className="pt-14">
           <ContestCountdown items={upcoming.slice(0, 12)} />
         </Section>
       )}
@@ -123,9 +126,9 @@ export default async function HomePage() {
         <Section className="reveal pt-20">
           <div className="grid gap-x-14 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             {next.length > 0 && (
-              <div className={hasAwards ? undefined : "lg:col-span-2"}>
+              <div data-hue="teal" className={hasAwards ? undefined : "lg:col-span-2"}>
                 <SectionHeader title="Coming up" action={{ href: "/calendar", label: "Full calendar" }} />
-                <ol className="mt-5 divide-y divide-hairline border-y border-hairline">
+                <ol className="mt-5 divide-y divide-hairline border-t-2 border-b border-t-primary border-b-hairline">
                   {next.map((item) => (
                     <UpcomingRow key={`${item.type}-${item.id}`} item={item} />
                   ))}
@@ -149,7 +152,7 @@ export default async function HomePage() {
 
       {members.length > 0 && <RankLadder ratings={members.filter((m) => m.rating).map((m) => m.rating ?? 0)} />}
 
-      <Section className="reveal grid items-center gap-x-16 gap-y-8 pt-20 md:grid-cols-[1fr_minmax(0,22rem)]">
+      <Section hue="pink" className="reveal grid items-center gap-x-16 gap-y-8 pt-20 md:grid-cols-[1fr_minmax(0,22rem)]">
         <div>
           <h2 className="font-heading text-[clamp(1.5rem,2.8vw,2rem)] leading-tight font-medium tracking-[-0.015em]">
             Play a round of CP Bingo
@@ -175,6 +178,7 @@ export default async function HomePage() {
           <div className="grid gap-x-14 gap-y-14 lg:grid-cols-2">
             {latestContests.length > 0 && (
               <RecentList
+                hue="violet"
                 title="Club contests"
                 action={{ href: "/contests", label: "All contests" }}
                 items={latestContests.map((c) => ({
@@ -188,6 +192,7 @@ export default async function HomePage() {
             )}
             {latestPosts.length > 0 && (
               <RecentList
+                hue="pink"
                 title="From the blog"
                 action={{ href: "/blog", label: "All posts" }}
                 items={latestPosts.map((p) => ({
@@ -209,10 +214,10 @@ export default async function HomePage() {
         <SectionHeader title="How to get on the board" />
         <ol className="mt-7 grid gap-x-10 gap-y-8 md:grid-cols-3">
           {howItWorks.map((step, i) => (
-            <li key={step.title} className="flex gap-4">
+            <li key={step.title} data-hue={step.hue} className="flex gap-4">
               <span
                 aria-hidden
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-feature font-heading text-body font-medium text-on-feature"
+                className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary font-heading text-lead font-medium text-on-solid"
               >
                 {i + 1}
               </span>
@@ -255,6 +260,7 @@ function UpcomingRow({ item }: { item: CalendarItemDto }) {
           {formatServerTimestamp(item.startsAt, { hour: "numeric", minute: "2-digit" })} IST
         </span>
       </time>
+      <PlatformTile platform={item.platform} isClub={isClub} />
       <span className="min-w-0 flex-1">
         <span className="block text-body font-semibold text-pretty">{item.title}</span>
         <span className={isClub ? "block text-meta font-semibold text-medal" : "block text-meta text-fg-muted"}>
@@ -281,21 +287,23 @@ function UpcomingRow({ item }: { item: CalendarItemDto }) {
 }
 
 function RecentList({
+  hue,
   title,
   action,
   items,
 }: {
+  hue: Hue;
   title: string;
   action: { href: string; label: string };
   items: { key: number; href: string; title: string; detail: string; value: string }[];
 }) {
   return (
-    <div>
+    <div data-hue={hue}>
       <div className="flex items-end justify-between gap-6">
         <h2 className="font-heading text-xl font-medium tracking-[-0.01em]">{title}</h2>
         <TextLink href={action.href}>{action.label}</TextLink>
       </div>
-      <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
+      <ul className="mt-4 divide-y divide-hairline border-t-2 border-b border-t-primary border-b-hairline">
         {items.map((item) => (
           <li key={item.key}>
             <Link
@@ -306,7 +314,7 @@ function RecentList({
                 <span className="block text-body font-semibold text-pretty">{item.title}</span>
                 <span className="block text-meta text-fg-muted">{item.detail}</span>
               </span>
-              <span className="shrink-0 text-meta text-fg-muted tabular-nums">{item.value}</span>
+              <span className="shrink-0 text-meta font-medium text-primary tabular-nums">{item.value}</span>
             </Link>
           </li>
         ))}

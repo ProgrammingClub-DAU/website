@@ -53,12 +53,12 @@ export function Segmented<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-sm px-3 text-meta font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-40",
-              active ? "bg-surface-3 text-foreground" : "text-fg-muted hover:text-foreground"
+              active ? "bg-primary/18 text-primary" : "text-fg-muted hover:text-foreground"
             )}
           >
             {option.label}
             {option.count !== undefined && (
-              <span className={cn("tabular-nums", active ? "text-fg-muted" : "text-fg-subtle")}>{option.count}</span>
+              <span className={cn("tabular-nums", !active && "text-fg-subtle")}>{option.count}</span>
             )}
           </button>
         );

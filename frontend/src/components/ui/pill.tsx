@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { hueFor } from "@/lib/hues";
 import { cn } from "@/lib/utils";
 
 export type Tone = "neutral" | "ok" | "warn" | "bad" | "info" | "primary";
@@ -24,6 +25,15 @@ export function Pill({ tone = "neutral", className, children }: { tone?: Tone; c
       )}
     >
       {children}
+    </span>
+  );
+}
+
+/** A post's topic. The same topic is the same colour everywhere. */
+export function TagPill({ children }: { children: string }) {
+  return (
+    <span data-hue={hueFor(children)} className="contents">
+      <Pill tone="primary">{children}</Pill>
     </span>
   );
 }

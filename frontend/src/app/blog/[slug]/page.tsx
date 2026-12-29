@@ -9,9 +9,10 @@ import { CopyLinkButton } from "@/components/site/copy-link-button";
 import { MarkdownRenderer } from "@/components/site/markdown-renderer";
 import { PostOutline } from "@/components/site/post-outline";
 import { PageHeader, Section } from "@/components/site/primitives";
-import { Pill } from "@/components/ui/pill";
+import { TagPill } from "@/components/ui/pill";
 import { parseTags, plainText, withoutTitle } from "@/lib/blog";
 import { ruleOf } from "@/lib/automaton";
+import { hueFor } from "@/lib/hues";
 import { getPublicPost } from "@/lib/public-data";
 import { formatServerTimestamp } from "@/lib/utils";
 
@@ -31,9 +32,9 @@ export default async function PostPage({ params }: PostPageProps) {
   const tags = parseTags(post.tags);
 
   return (
-    <article>
+    <article data-hue={hueFor(post.slug)}>
       <PageHeader
-        // Each post has a cellular automaton of its own, here and on the list of posts.
+        // Each post has a cellular automaton and a hue of its own, here and on the list of posts.
         algorithm="rule30"
         rule={ruleOf(post.slug)}
         back={{ href: "/blog", label: "Blog" }}
@@ -55,7 +56,7 @@ export default async function PostPage({ params }: PostPageProps) {
       >
         <div className="flex flex-wrap items-center gap-2">
           {tags.map((tag) => (
-            <Pill key={tag}>{tag}</Pill>
+            <TagPill key={tag}>{tag}</TagPill>
           ))}
           <CopyLinkButton />
         </div>
@@ -63,7 +64,7 @@ export default async function PostPage({ params }: PostPageProps) {
       <Section className="grid gap-x-16 lg:grid-cols-[minmax(0,46rem)_minmax(12rem,17rem)] lg:justify-between">
         <div className="min-w-0">
           <div id="post" className="reading">
-            <div aria-hidden className="reading-progress fixed inset-x-0 top-16 z-40 h-0.5 bg-medal" />
+            <div aria-hidden className="reading-progress fixed inset-x-0 top-16 z-40 h-[3px] bg-primary" />
             <MarkdownRenderer content={withoutTitle(post.content, post.title)} />
           </div>
           <CommentThread postId={post.id} />

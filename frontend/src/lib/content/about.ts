@@ -9,13 +9,13 @@
 
 /** What the club runs, in the club's own words (orientation deck, "What do we do"). */
 export const whatWeDo = [
-  { title: "Intra College Programming Contests", short: "IPC" },
-  { title: "Juniors' Contests" },
-  { title: "Inter-wing Competition" },
-  { title: "Round Robin Relay" },
-  { title: "Lecture sessions on competitive programming" },
-  { title: "Post-contest discussions and editorials" },
-  { title: "Guiding juniors in their CP journey" },
+  { hue: "violet", title: "Intra College Programming Contests", short: "IPC" },
+  { hue: "green", title: "Juniors' Contests" },
+  { hue: "teal", title: "Inter-wing Competition" },
+  { hue: "pink", title: "Round Robin Relay" },
+  { hue: "blue", title: "Lecture sessions on competitive programming" },
+  { hue: "gold", title: "Post-contest discussions and editorials" },
+  { hue: "orange", title: "Guiding juniors in their CP journey" },
 ];
 
 /** "New to competitive programming?" -- the orientation deck's introduction. */

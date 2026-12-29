@@ -1,4 +1,5 @@
 import { AvatarImage } from "@/components/ui/avatar-image";
+import { hueFor } from "@/lib/hues";
 import { cn } from "@/lib/utils";
 
 /** "Madhav Thesiya" -> "MT". */
@@ -13,7 +14,7 @@ export function initials(name: string): string {
 }
 
 /**
- * A member's photo, or their initials. Decorative by default: the name is
+ * A member's photo, or their initials in a colour that is always theirs. Decorative by default: the name is
  * always written beside it.
  */
 export function Avatar({
@@ -30,8 +31,9 @@ export function Avatar({
   return (
     <span
       aria-hidden
+      data-hue={hueFor(name)}
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-3 font-semibold text-fg-muted",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--primary)_24%,var(--surface))] font-semibold text-primary",
         className
       )}
       style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.36)) }}

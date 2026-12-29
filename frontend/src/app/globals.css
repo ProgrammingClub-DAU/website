@@ -7,10 +7,13 @@
 /*
  * The club's design tokens. FRONTEND.md explains the choices.
  *
- * Two colours, from the club's mark and its opposite.
- *   Navy (#002060 in the logo) is the ground, the text and the feature panel; a
- *   clearer blue of the same hue (--primary) is links and what is selected.
- *   Gold (--action) is the one thing to do on a screen. --medal is first place.
+ * Navy (#002060 in the club's mark) is the ground of the site and its text. Gold
+ * (--action) is the one thing to do on a screen; --medal is first place.
+ * Each section has a hue of its own on top of that (lib/hues.ts). It is what
+ * --primary, --ground and --feature are inside an element with that data-hue:
+ *   --primary  links, what is selected, icons
+ *   --ground   behind the section's header, and panels about it
+ *   --feature  the one panel that stands out, with white text
  * The Codeforces rank colours (--cf-*) are data. They mark a rating and nothing else.
  */
 @theme inline {
@@ -69,6 +72,7 @@
   --color-action-hover: var(--action-hover);
   --color-on-action: var(--on-action);
   --color-medal: var(--medal);
+  --color-ground: var(--ground);
   --color-feature: var(--feature);
   --color-on-feature: var(--on-feature);
   --color-on-feature-muted: var(--on-feature-muted);
@@ -111,6 +115,7 @@
   --action-hover: #f7b515;
   --on-action: #071a45;
   --medal: #8a5b00;
+  --ground: #dbe6ff;
   --feature: #002a7a;
   --on-feature: #ffffff;
   --on-feature-muted: #c9d7fa;
@@ -134,7 +139,29 @@
   --lc-knight: #2353cc;
   --lc-guardian: #8a2db8;
 
-  --aurora: 0.55;
+  --hue-blue: #1d4fc4;
+  --ground-blue: #dbe6ff;
+  --panel-blue: #002a7a;
+  --hue-violet: #6a35d0;
+  --ground-violet: #e8deff;
+  --panel-violet: #45219c;
+  --hue-pink: #b01f74;
+  --ground-pink: #ffdeee;
+  --panel-pink: #8a1559;
+  --hue-orange: #a8430a;
+  --ground-orange: #ffe3d2;
+  --panel-orange: #8f3a08;
+  --hue-gold: #8a5b00;
+  --ground-gold: #ffeec2;
+  --panel-gold: #6b4700;
+  --hue-green: #0b7440;
+  --ground-green: #cff3df;
+  --panel-green: #07573a;
+  --hue-teal: #00686c;
+  --ground-teal: #cbf0f2;
+  --panel-teal: #075862;
+
+  --aurora: 0.6;
   --nav-bg: var(--background);
   --shadow-float-value: 0 16px 40px -12px rgb(12 26 58 / 0.28);
   color-scheme: light;
@@ -161,7 +188,8 @@
   --action-hover: #ffd566;
   --on-action: #071a45;
   --medal: #ffcf57;
-  --feature: #0b1f57;
+  --ground: #0b1f57;
+  --feature: #12307f;
   --on-feature: #ffffff;
   --on-feature-muted: #d2defc;
 
@@ -184,10 +212,69 @@
   --lc-knight: #7299ff;
   --lc-guardian: #cf83ea;
 
+  --hue-blue: #8ab0ff;
+  --ground-blue: #0b1f57;
+  --panel-blue: #12307f;
+  --hue-violet: #b79bff;
+  --ground-violet: #25125c;
+  --panel-violet: #3a1f8c;
+  --hue-pink: #ff8fc7;
+  --ground-pink: #4a0e35;
+  --panel-pink: #74174f;
+  --hue-orange: #ff9f6b;
+  --ground-orange: #5c1f07;
+  --panel-orange: #8f3509;
+  --hue-gold: #ffcf57;
+  --ground-gold: #472d00;
+  --panel-gold: #704a00;
+  --hue-green: #5fdc9a;
+  --ground-green: #06382a;
+  --panel-green: #0a5641;
+  --hue-teal: #4fd8dc;
+  --ground-teal: #053842;
+  --panel-teal: #0a5564;
+
   --aurora: 1;
   --nav-bg: var(--background);
   --shadow-float-value: 0 20px 48px -12px rgb(0 0 0 / 0.65);
   color-scheme: dark;
+}
+
+/* After .dark, which may be on the same element. */
+[data-hue="blue"] {
+  --primary: var(--hue-blue);
+  --ground: var(--ground-blue);
+  --feature: var(--panel-blue);
+}
+[data-hue="violet"] {
+  --primary: var(--hue-violet);
+  --ground: var(--ground-violet);
+  --feature: var(--panel-violet);
+}
+[data-hue="pink"] {
+  --primary: var(--hue-pink);
+  --ground: var(--ground-pink);
+  --feature: var(--panel-pink);
+}
+[data-hue="orange"] {
+  --primary: var(--hue-orange);
+  --ground: var(--ground-orange);
+  --feature: var(--panel-orange);
+}
+[data-hue="gold"] {
+  --primary: var(--hue-gold);
+  --ground: var(--ground-gold);
+  --feature: var(--panel-gold);
+}
+[data-hue="green"] {
+  --primary: var(--hue-green);
+  --ground: var(--ground-green);
+  --feature: var(--panel-green);
+}
+[data-hue="teal"] {
+  --primary: var(--hue-teal);
+  --ground: var(--ground-teal);
+  --feature: var(--panel-teal);
 }
 
 @layer base {
@@ -339,14 +426,17 @@ html[data-intro="wait"] body::before {
 }
 
 /* The countdown: a dot-matrix clock on a faint grid, lit from the clock's side. */
+.countdown {
+  background-color: var(--ground);
+}
 .countdown::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(30rem 16rem at 88% 50%, color-mix(in srgb, var(--medal) 13%, transparent), transparent),
-    radial-gradient(circle at 1px 1px, var(--hairline) 1px, transparent 0) 0 0 / 12px 12px;
+    radial-gradient(30rem 16rem at 88% 50%, color-mix(in srgb, var(--medal) 16%, transparent), transparent),
+    radial-gradient(circle at 1px 1px, var(--hairline-strong) 1px, transparent 0) 0 0 / 12px 12px;
   mask-image: linear-gradient(90deg, transparent 10%, #000 60%);
 }
 .dot-digits rect {
@@ -374,7 +464,7 @@ html[data-intro="wait"] body::before {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(30rem circle at var(--x, 85%) var(--y, 0%), rgb(92 141 255 / 0.3), transparent 70%);
+  background: radial-gradient(30rem circle at var(--x, 85%) var(--y, 0%), color-mix(in srgb, var(--primary) 30%, transparent), transparent 70%);
   opacity: 0.75;
   transition: opacity 0.3s;
 }
@@ -383,7 +473,7 @@ html[data-intro="wait"] body::before {
   z-index: 1;
   padding: 1px;
   border-radius: inherit;
-  background: radial-gradient(26rem circle at var(--x, 85%) var(--y, 0%), #ffd978, #7fa6ff 40%, transparent 75%);
+  background: radial-gradient(26rem circle at var(--x, 85%) var(--y, 0%), #ffd978, var(--primary) 40%, transparent 75%);
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
@@ -396,6 +486,36 @@ html[data-intro="wait"] body::before {
 .spotlight:hover::before,
 .spotlight:hover::after {
   opacity: 1;
+}
+
+/* The section's ground, which comes apart into pixels at its lower edge. */
+.header-ground {
+  background: var(--ground);
+}
+.header-ground::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 40px;
+  background: var(--ground);
+  pointer-events: none;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='40'%3E%3Cpath d='M0 0h10v10h-10zM10 0h10v10h-10zM20 0h10v10h-10zM30 0h10v10h-10zM40 0h10v10h-10zM50 0h10v10h-10zM60 0h10v10h-10zM70 0h10v10h-10zM80 0h10v10h-10zM90 0h10v10h-10zM100 0h10v10h-10zM110 0h10v10h-10zM120 0h10v10h-10zM140 0h10v10h-10zM150 0h10v10h-10zM160 0h10v10h-10zM180 0h10v10h-10zM190 0h10v10h-10zM210 0h10v10h-10zM230 0h10v10h-10zM240 0h10v10h-10zM250 0h10v10h-10zM260 0h10v10h-10zM280 0h10v10h-10zM290 0h10v10h-10zM300 0h10v10h-10zM310 0h10v10h-10zM320 0h10v10h-10zM330 0h10v10h-10zM340 0h10v10h-10zM350 0h10v10h-10zM360 0h10v10h-10zM370 0h10v10h-10zM380 0h10v10h-10zM390 0h10v10h-10zM400 0h10v10h-10zM410 0h10v10h-10zM430 0h10v10h-10zM440 0h10v10h-10zM450 0h10v10h-10zM460 0h10v10h-10zM480 0h10v10h-10zM490 0h10v10h-10zM510 0h10v10h-10zM520 0h10v10h-10zM530 0h10v10h-10zM540 0h10v10h-10zM550 0h10v10h-10zM560 0h10v10h-10zM570 0h10v10h-10zM580 0h10v10h-10zM590 0h10v10h-10zM610 0h10v10h-10zM620 0h10v10h-10zM630 0h10v10h-10zM10 10h10v10h-10zM40 10h10v10h-10zM60 10h10v10h-10zM110 10h10v10h-10zM120 10h10v10h-10zM140 10h10v10h-10zM150 10h10v10h-10zM160 10h10v10h-10zM170 10h10v10h-10zM180 10h10v10h-10zM200 10h10v10h-10zM210 10h10v10h-10zM220 10h10v10h-10zM240 10h10v10h-10zM250 10h10v10h-10zM300 10h10v10h-10zM310 10h10v10h-10zM320 10h10v10h-10zM350 10h10v10h-10zM360 10h10v10h-10zM370 10h10v10h-10zM380 10h10v10h-10zM390 10h10v10h-10zM410 10h10v10h-10zM420 10h10v10h-10zM430 10h10v10h-10zM440 10h10v10h-10zM510 10h10v10h-10zM560 10h10v10h-10zM570 10h10v10h-10zM580 10h10v10h-10zM600 10h10v10h-10zM610 10h10v10h-10zM620 10h10v10h-10zM630 10h10v10h-10zM10 20h10v10h-10zM20 20h10v10h-10zM30 20h10v10h-10zM40 20h10v10h-10zM60 20h10v10h-10zM90 20h10v10h-10zM100 20h10v10h-10zM130 20h10v10h-10zM180 20h10v10h-10zM190 20h10v10h-10zM230 20h10v10h-10zM240 20h10v10h-10zM270 20h10v10h-10zM290 20h10v10h-10zM360 20h10v10h-10zM410 20h10v10h-10zM480 20h10v10h-10zM510 20h10v10h-10zM520 20h10v10h-10zM540 20h10v10h-10zM620 20h10v10h-10zM630 20h10v10h-10zM80 30h10v10h-10zM350 30h10v10h-10zM610 30h10v10h-10z'/%3E%3C/svg%3E") repeat-x 50% 0;
+}
+
+/* Every hue of the site in a row of pixels. */
+.spectrum {
+  height: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--hue-blue) 0 14.3%,
+    var(--hue-teal) 0 28.6%,
+    var(--hue-green) 0 42.9%,
+    var(--hue-gold) 0 57.2%,
+    var(--hue-orange) 0 71.5%,
+    var(--hue-pink) 0 85.8%,
+    var(--hue-violet) 0
+  );
+  mask: linear-gradient(90deg, #000 6px, transparent 0) 0 0 / 8px 100%;
 }
 
 /* Where a page header's algorithm runs: the right of the header, fading out
@@ -477,8 +597,9 @@ html[data-intro="wait"] body::before {
 /* The glow of the city behind the towers on the home page. */
 .skyline-sky {
   background:
-    radial-gradient(70% 75% at 88% 108%, color-mix(in srgb, var(--cf-expert) 26%, transparent), transparent 72%),
-    radial-gradient(45% 45% at 52% 112%, color-mix(in srgb, var(--cf-specialist) 16%, transparent), transparent 75%);
+    radial-gradient(60% 75% at 92% 108%, color-mix(in srgb, var(--hue-violet) 38%, transparent), transparent 72%),
+    radial-gradient(48% 50% at 56% 112%, color-mix(in srgb, var(--hue-teal) 30%, transparent), transparent 75%),
+    radial-gradient(40% 36% at 14% 112%, color-mix(in srgb, var(--hue-pink) 24%, transparent), transparent 75%);
   border-bottom: 1px solid var(--hairline);
 }
 

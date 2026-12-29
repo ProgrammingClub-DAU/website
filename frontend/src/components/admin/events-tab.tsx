@@ -17,6 +17,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { toast } from "@/components/ui/toast";
 import { useArrival } from "@/hooks/use-arrival";
 import { apiErrorMessage } from "@/lib/api-error";
+import { EVENT_HUES } from "@/lib/hues";
 import { eventsService, type EventRequest } from "@/lib/services/events";
 import { formatEventDate, istDate } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, type Event, type EventStatus, type EventType } from "@/types/api";
@@ -236,12 +237,12 @@ export function EventsTab() {
         ) : (
           <SpotlightList className="divide-y divide-hairline rounded-panel border border-border bg-surface/92">
             {shown.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 transition-colors hover:bg-surface-2/50 sm:p-4">
-                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-control bg-surface-3 max-sm:hidden">
+              <li key={event.id} data-hue={event.eventType ? EVENT_HUES[event.eventType] : undefined} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-3 transition-colors hover:bg-surface-2/50 sm:p-4">
+                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-control bg-ground max-sm:hidden">
                   {event.coverImageUrl ? (
                     <Image src={event.coverImageUrl} alt="" fill sizes="96px" className="object-cover" />
                   ) : (
-                    <CalendarDays className="absolute inset-0 m-auto size-5 text-fg-subtle" aria-hidden />
+                    <CalendarDays className="absolute inset-0 m-auto size-6 text-primary" aria-hidden />
                   )}
                 </div>
                 <div className="min-w-0 flex-1 basis-60">
@@ -252,9 +253,9 @@ export function EventsTab() {
                     {formatEventDate(event.eventDate, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}, {event.location}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5 empty:hidden">
-                    {event.eventType && <Pill>{EVENT_TYPE_LABELS[event.eventType]}</Pill>}
+                    {event.eventType && <Pill tone="primary">{EVENT_TYPE_LABELS[event.eventType]}</Pill>}
                     {event.status === "UPCOMING" && istDate(event.eventDate).getTime() < now && <Pill tone="warn">Date has passed</Pill>}
-                    {event.showWinners && <Pill tone="primary">Winners public</Pill>}
+                    {event.showWinners && <Pill tone="ok">Winners public</Pill>}
                     {(event.registrationCount ?? 0) > 0 && <Pill>{plural(event.registrationCount ?? 0, "RSVP")}</Pill>}
                   </div>
                 </div>

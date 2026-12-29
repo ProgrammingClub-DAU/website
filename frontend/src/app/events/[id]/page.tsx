@@ -24,6 +24,7 @@ import { RegistrationButton } from "@/components/site/registration-button";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/ui/pill";
+import { EVENT_HUES } from "@/lib/hues";
 import { getPublicEventDetail } from "@/lib/public-data";
 import { cn, formatEventDate, istDate } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, WINNER_CATEGORY_LABELS } from "@/types/api";
@@ -75,7 +76,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   ];
 
   return (
-    <>
+    <div data-hue={event.eventType ? EVENT_HUES[event.eventType] : undefined}>
       <PageHeader
         algorithm="life"
         back={{ href: "/events", label: "Events" }}
@@ -85,7 +86,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         {(event.eventType || event.status === "CANCELLED") && (
           <div className="flex gap-2">
             {event.status === "CANCELLED" && <Pill tone="bad">Cancelled</Pill>}
-            {event.eventType && <Pill>{EVENT_TYPE_LABELS[event.eventType]}</Pill>}
+            {event.eventType && <Pill tone="primary">{EVENT_TYPE_LABELS[event.eventType]}</Pill>}
           </div>
         )}
       </PageHeader>
@@ -191,7 +192,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           </div>
         </Section>
       )}
-    </>
+    </div>
   );
 }
 

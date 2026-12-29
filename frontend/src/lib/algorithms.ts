@@ -212,17 +212,20 @@ export const ALGORITHMS = {
       const from = new Int32Array(cols * rows).fill(-1);
       from[start] = start;
       let edge = [start];
+      let distance = 0;
       while (edge.length && from[goal] === -1) {
         const next: number[] = [];
+        // The same colour is the same distance from the start.
+        const band = RANK + 1 + (Math.floor(distance++ / 12) % 4);
         for (const cell of edge) {
-          grid[cell] = SOFT;
+          grid[cell] = band;
           for (const [dx, dy] of NEIGHBOURS) {
             const x = (cell % cols) + dx;
             const y = Math.floor(cell / cols) + dy;
             const to = y * cols + x;
             if (x < 0 || y < 0 || x >= cols || y >= rows || !open[to] || from[to] !== -1) continue;
             from[to] = cell;
-            grid[to] = BLUE;
+            grid[to] = GOLD;
             next.push(to);
           }
           yield;
@@ -249,7 +252,8 @@ export const ALGORITHMS = {
         for (let m = p * p; m <= n; m += p) {
           if (grid[m - 1] === BLUE) grid[m - 1] = GOLD;
           yield;
-          if (grid[m - 1] === GOLD) grid[m - 1] = m % 4 === 1 ? FAINT : 0;
+          // Each prime strikes out its multiples in a colour of its own. Half are even, and go dark.
+          if (grid[m - 1] === GOLD) grid[m - 1] = p === 2 ? 0 : p === 3 ? RANK + 1 : p === 5 ? RANK + 2 : p === 7 ? RANK + 3 : RANK + 4;
         }
       }
     },
@@ -332,7 +336,7 @@ export const ALGORITHMS = {
           // Lucas: C(n, k) is odd exactly when k is a submask of n. Repeats every 32 columns.
           const n = y;
           const k = (x % 34) - Math.floor((34 - y) / 2);
-          if (k >= 0 && k <= n && (n & k) === k) grid[y * cols + x] = x % 68 < 34 ? GOLD : BLUE;
+          if (k >= 0 && k <= n && (n & k) === k) grid[y * cols + x] = x % 68 < 34 ? GOLD : RANK + 1 + (Math.floor(x / 68) % 4);
           yield;
         }
       }
@@ -415,10 +419,10 @@ export const ALGORITHMS = {
       const exits = (x: number, y: number) => jumps.filter(([dx, dy]) => free(x + dx, y + dy)).length;
       let x = random(cols);
       let y = random(rows);
-      for (;;) {
+      for (let move = 0; ; move++) {
         grid[y * cols + x] = GOLD;
         yield;
-        grid[y * cols + x] = (x + y) % 2 ? BLUE : SOFT;
+        grid[y * cols + x] = (x + y) % 2 ? RANK + 1 + (Math.floor((move * 8) / grid.length) % 4) : SOFT;
         const next = jumps
           .map(([dx, dy]) => [x + dx, y + dy])
           .filter(([nx, ny]) => free(nx, ny))

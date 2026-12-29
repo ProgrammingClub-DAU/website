@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { AddToCalendar } from "@/components/site/add-to-calendar";
-import { PlatformMark, type PlatformId } from "@/components/site/platform-mark";
+import { PlatformTile } from "@/components/site/platform-tile";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { formatDuration } from "@/lib/contests";
@@ -13,12 +13,6 @@ import { cn, formatServerTimestamp, serverDate } from "@/lib/utils";
 import type { CalendarItemDto } from "@/types/api";
 
 const CLUB = "CLUB";
-const MARKS: Record<string, PlatformId> = {
-  CODEFORCES: "codeforces",
-  LEETCODE: "leetcode",
-  CODECHEF: "codechef",
-  ATCODER: "atcoder",
-};
 
 const sourceOf = (item: CalendarItemDto) => (item.type === "CLUB_EVENT" ? CLUB : (item.platform?.toUpperCase() ?? "OTHER"));
 const sourceLabel = (source: string) => (source === CLUB ? "Club event" : platformName(source));
@@ -73,34 +67,35 @@ export function CalendarList({ items }: { items: CalendarItemDto[] }) {
 
 function Row({ item }: { item: CalendarItemDto }) {
   const isClub = item.type === "CLUB_EVENT";
-  const mark = MARKS[item.platform?.toUpperCase() ?? ""];
   const start = serverDate(item.startsAt);
   const seconds = item.endsAt ? (serverDate(item.endsAt).getTime() - start.getTime()) / 1000 : 0;
   const link = "underline-offset-4 hover:underline";
   return (
-    <li className={cn("grid items-center gap-x-5 gap-y-1 rounded-control py-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]", isClub && "bg-primary/8 px-4 sm:-mx-4")}>
+    <li className={cn("grid items-center gap-x-5 gap-y-1 rounded-control py-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]", isClub && "bg-ground px-4 sm:-mx-4")}>
       <time dateTime={start.toISOString()} className="text-body font-bold tabular-nums">
         {formatServerTimestamp(item.startsAt, { hour: "numeric", minute: "2-digit" })}
       </time>
-      <div className="min-w-0">
-        <h3 className="text-body font-semibold">
-          {item.url.startsWith("/") ? (
-            <Link href={item.url} className={link}>
-              {item.title}
-            </Link>
-          ) : item.url ? (
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className={link}>
-              {item.title}
-            </a>
-          ) : (
-            item.title
-          )}
-        </h3>
-        <p className="flex items-center gap-1.5 text-meta text-fg-muted">
-          {mark && <PlatformMark platform={mark} className="size-3.5" />}
-          {sourceLabel(sourceOf(item))}
-          {seconds > 0 && seconds < 86400 && `, ${formatDuration(seconds)}`}
-        </p>
+      <div className="flex min-w-0 items-center gap-3.5">
+        <PlatformTile platform={item.platform} isClub={isClub} />
+        <div className="min-w-0">
+          <h3 className="text-body font-semibold">
+            {item.url.startsWith("/") ? (
+              <Link href={item.url} className={link}>
+                {item.title}
+              </Link>
+            ) : item.url ? (
+              <a href={item.url} target="_blank" rel="noopener noreferrer" className={link}>
+                {item.title}
+              </a>
+            ) : (
+              item.title
+            )}
+          </h3>
+          <p className="text-meta text-fg-muted">
+            {sourceLabel(sourceOf(item))}
+            {seconds > 0 && seconds < 86400 && `, ${formatDuration(seconds)}`}
+          </p>
+        </div>
       </div>
       <AddToCalendar
         eventId={isClub ? item.id.replace("event-", "") : undefined}
